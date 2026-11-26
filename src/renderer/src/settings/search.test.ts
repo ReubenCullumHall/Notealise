@@ -97,7 +97,13 @@ const FIRST: [query: string, label: string][] = [
   ['word', 'Import'],
   ['apple notes', 'Import'],
   ['new computer', 'Transfer data'],
-  ['export', 'Transfer data'],
+  // Since 2026-11-26 "export" means your notes first — Save a copy; Transfer data is still found
+  // by "transfer", "new computer" and "presets".
+  ['export', 'Save a copy of everything'],
+  ['zip', 'Save a copy of everything'],
+  ['save a copy', 'Save a copy of everything'],
+  ['take my notes out', 'Save a copy of everything'],
+  ['transfer', 'Transfer data'],
   // help and updates
   ['help', 'Tutorials'],
   ['tutorial', 'Tutorials'],

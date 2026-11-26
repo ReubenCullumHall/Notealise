@@ -309,6 +309,9 @@ const api: VaultApi = {
   exportPresets: async () => null,
   importPresets: async () => ({ added: 0, found: 0, cancelled: true, presets: [] }),
   exportTransfer: async () => null,
+  saveVaultZip: async () => ({ ok: 'failed' as const, reason: 'Saving a copy needs the Electron app' }),
+  revealVaultZip: async () => {},
+  onVaultZipProgress: () => () => {},
   printNote: async () => ({ ok: 'cancelled' as const }),
   importTransfer: async () => ({
     cancelled: true,

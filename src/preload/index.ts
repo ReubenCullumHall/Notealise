@@ -3,6 +3,7 @@ import { CH } from '../shared/channels'
 import type { TranscribeProgress, VaultApi, VaultChange } from '../shared/types'
 import type { UpdateStatus } from '../shared/update'
 import type { ImportProgress } from '../shared/notesImport'
+import type { VaultZipProgress } from '../shared/vaultZip'
 
 // The user's language + region main read from the OS and passed as a launch
 // argument (main/index.ts). A plain string; intl.ts validates it before use.
@@ -44,6 +45,15 @@ const api: VaultApi = {
   exportTransfer: () => ipcRenderer.invoke(CH.exportTransfer),
   importTransfer: (text) => ipcRenderer.invoke(CH.importTransfer, text),
   transferInventory: () => ipcRenderer.invoke(CH.transferInventory),
+  saveVaultZip: () => ipcRenderer.invoke(CH.saveVaultZip),
+  revealVaultZip: () => ipcRenderer.invoke(CH.revealVaultZip),
+  onVaultZipProgress: (cb) => {
+    const listener = (_e: unknown, p: VaultZipProgress): void => cb(p)
+    ipcRenderer.on(CH.vaultZipProgress, listener)
+    return () => {
+      ipcRenderer.removeListener(CH.vaultZipProgress, listener)
+    }
+  },
   printNote: (req) => ipcRenderer.invoke(CH.printNote, req),
   listInstalledFonts: () => ipcRenderer.invoke(CH.listInstalledFonts),
   downloadFont: (id) => ipcRenderer.invoke(CH.downloadFont, id),

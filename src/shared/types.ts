@@ -7,6 +7,7 @@ import type { EntryMeta, MediaOrigin, RestoreResult, Workspace } from './workspa
 import type { LinkRow } from './links'
 import type { LinkInfo } from './embeds'
 import type { UpdatePrefs, UpdateStatus } from './update'
+import type { VaultZipProgress, VaultZipResult } from './vaultZip'
 import type {
   ImportFormat,
   ImportFormatInfo,
@@ -261,6 +262,14 @@ export interface VaultApi {
   importTransfer(text?: string): Promise<TransferImportResult>
   /** Live counts for the "on this machine now" panel. */
   transferInventory(): Promise<TransferInventory>
+
+  // --- save a copy of everything (shared/vaultZip.ts) ------------------------
+  /** Ask where to save, then write the whole notes folder there as one .zip. */
+  saveVaultZip(): Promise<VaultZipResult>
+  /** Show the .zip saved last in the computer's own file window. */
+  revealVaultZip(): Promise<void>
+  /** Subscribe to progress while the .zip is written; returns an unsubscribe. */
+  onVaultZipProgress(cb: (p: VaultZipProgress) => void): () => void
 
   // --- print / save as PDF (shared/printNote.ts) -----------------------------
   /** Send a note, already turned into a page, to the printer or a PDF file.

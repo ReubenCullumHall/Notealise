@@ -56,6 +56,13 @@ export const CH = {
   exportTransfer: 'transfer:export',
   importTransfer: 'transfer:import',
   transferInventory: 'transfer:inventory',
+  /** Settings → Data → Save a copy: the whole notes folder as one .zip, saved
+   *  where the person chooses (main/vaultZip.ts). Takes no path from the window. */
+  saveVaultZip: 'vaultZip:save',
+  /** Show the .zip just saved in Finder / File Explorer — main remembers which. */
+  revealVaultZip: 'vaultZip:reveal',
+  /** main -> renderer: how far through the .zip is */
+  vaultZipProgress: 'vaultZip:progress',
   /** renderer -> main: a note, already turned into a page (shared/printNote.ts),
    *  to save as a PDF or send to the printer. See main/printNote.ts. */
   printNote: 'note:print',

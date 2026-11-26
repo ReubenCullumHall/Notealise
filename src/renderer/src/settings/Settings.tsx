@@ -15,6 +15,7 @@ import type { TutorialSpot } from './tutorials/tryIt'
 import { OssLicenses } from './OssLicenses'
 import { SourceFolder } from './SourceFolder'
 import { TransferData } from './TransferData'
+import { SaveCopy } from './SaveCopy'
 import { Recovery } from './Recovery'
 import { NoteVersions } from './NoteVersions'
 import { ImportPanel } from '../import/ImportPanel'
@@ -72,6 +73,7 @@ export type SectionId =
   | 'versions'
   | 'recovery'
   | 'import'
+  | 'saveCopy'
   | 'transferData'
   | 'extras'
   | 'updates'
@@ -92,7 +94,7 @@ export type SectionId =
 //   Archive        — the same look settings again, for the archive alone
 //                    (2026-10-08). Never reached by Look's "every space".
 //   Data           — where your notes live and moving things in and out:
-//                    Source folder, Recovery, Import, Transfer data.
+//                    Source folder, Recovery, Import, Save a copy, Transfer data.
 //   Extra features — things added to the app, one switch each for the whole app
 //                    (Markdown pro; More accurate transcription, a download), and
 //                    later add-on packs and paid features (Reuben, 2026-11-06).
@@ -143,12 +145,14 @@ const GROUPS: Group[] = [
     // Source folder first: it is where the notes themselves are. Then the
     // two safety nets — earlier versions of a note, and Recovery for what was
     // deleted — then the two ways things come in from elsewhere: Import for
-    // notes, Transfer data for the app's own settings.
+    // notes, Transfer data for the app's own settings — with Save a copy, the
+    // way out (the whole folder as one .zip), right after Import.
     pages: [
       { id: 'sourceFolder', label: 'Source folder' },
       { id: 'versions', label: 'Earlier versions' },
       { id: 'recovery', label: 'Recovery' },
       { id: 'import', label: 'Import' },
+      { id: 'saveCopy', label: 'Save a copy' },
       { id: 'transferData', label: 'Transfer data' }
     ]
   },
@@ -1027,6 +1031,11 @@ function SettingsWindow({
             />
           )}
           {section === 'sourceFolder' && <SourceFolder vault={vault} onPickVault={onPickVault} />}
+          {section === 'saveCopy' && (
+            <div>
+              <SaveCopy />
+            </div>
+          )}
           {section === 'transferData' && (
             <TransferData
               onImported={() => {

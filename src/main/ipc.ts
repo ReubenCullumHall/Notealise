@@ -10,6 +10,8 @@ import {
   vaultLooksEstablished
 } from './config'
 import { exportTransfer, importTransfer, transferInventory } from './transfer'
+import { saveVaultZip } from './vaultZip'
+import type { VaultZipResult } from '../shared/vaultZip'
 import { printNote } from './printNote'
 import type { PrintNoteRequest } from '../shared/printNote'
 import { ensureMdnotes } from './mdnotes'
@@ -177,6 +179,33 @@ function activeWindow(): BrowserWindow {
   const fallback = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
   if (!fallback) throw new Error('No window is open')
   return fallback
+}
+
+/** Settings → Data → Save a copy. The window sends no path: main asks where,
+ *  writes the .zip there, and remembers it for "Show in Finder" — so the only
+ *  file that button can ever reveal is one this app just wrote. One at a time. */
+let lastVaultZip: string | null = null
+let vaultZipRunning = false
+async function saveVaultZipFromDialog(parent: BrowserWindow): Promise<VaultZipResult> {
+  const root = getVaultRoot()
+  if (!root) return { ok: 'failed', reason: 'No notes folder is open.' }
+  if (vaultZipRunning) return { ok: 'failed', reason: 'A copy is already being saved.' }
+  vaultZipRunning = true
+  try {
+    const stamp = new Date().toISOString().slice(0, 10)
+    const res = await dialog.showSaveDialog(parent, {
+      title: 'Save a copy of everything',
+      defaultPath: path.join(app.getPath('documents'), `${path.basename(root) || 'Notes'} ${stamp}.zip`),
+      filters: [{ name: 'Zip file', extensions: ['zip'] }]
+    })
+    if (res.canceled || !res.filePath) return { ok: 'cancelled' }
+    const target = path.extname(res.filePath).toLowerCase() === '.zip' ? res.filePath : `${res.filePath}.zip`
+    const result = await saveVaultZip(root, target, (p) => sendToWindow(CH.vaultZipProgress, p))
+    if (result.ok === 'saved') lastVaultZip = result.path
+    return result
+  } finally {
+    vaultZipRunning = false
+  }
 }
 
 /** Push to the renderer, or do nothing if there is no live window.
@@ -403,6 +432,12 @@ export function registerIpc(window: BrowserWindow): void {
   ipcMain.handle(CH.printNote, (_e, req: PrintNoteRequest) => printNote(activeWindow(), req))
   ipcMain.handle(CH.importTransfer, (_e, text?: string) => importTransfer(activeWindow(), text))
   ipcMain.handle(CH.transferInventory, () => transferInventory())
+  ipcMain.handle(CH.saveVaultZip, () => saveVaultZipFromDialog(activeWindow()))
+  ipcMain.handle(CH.revealVaultZip, async () => {
+    if (!lastVaultZip) return
+    const { shell } = await import('electron')
+    shell.showItemInFolder(lastVaultZip)
+  })
   ipcMain.handle(CH.vaultEstablished, () => (getVaultRoot() ? establishedWhenOpened : false))
   ipcMain.handle(CH.getOnboarded, () => getHasOnboarded())
   ipcMain.handle(CH.setOnboarded, (_e, value: boolean) => setHasOnboarded(value))
