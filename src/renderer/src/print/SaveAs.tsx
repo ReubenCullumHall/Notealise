@@ -24,6 +24,9 @@ interface Props {
   mode: SaveAsMode
   /** the note's text — the open copy if it has one */
   readText: () => Promise<string>
+  /** A whole folder instead of one note (`path` is the folder): makes its one page
+   *  (print/folderPage.ts). `readText` is not used then. */
+  prepareFolder?: () => Promise<PreparedNote>
   /** the choices last used, so the window opens on them */
   format: 'pdf' | 'html'
   look: PrintMode
@@ -64,7 +67,7 @@ function Choice({
   )
 }
 
-export function SaveAs({ path, mode, readText, format: format0, look: look0, onChoose, onDone, onClose }: Props): React.JSX.Element {
+export function SaveAs({ path, mode, readText, prepareFolder, format: format0, look: look0, onChoose, onDone, onClose }: Props): React.JSX.Element {
   const [note, setNote] = useState<PreparedNote | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [format, setFormat] = useState<'pdf' | 'html'>(format0)
@@ -80,10 +83,9 @@ export function SaveAs({ path, mode, readText, format: format0, look: look0, onC
 
   useEffect(() => {
     let live = true
-    readText()
-      .then((text) => prepareNote(text, path))
+    ;(prepareFolder ? prepareFolder() : readText().then((text) => prepareNote(text, path)))
       .then((n) => live && setNote(n))
-      .catch(() => live && setFailed('This note could not be read.'))
+      .catch(() => live && setFailed(prepareFolder ? 'The notes in this folder could not be read.' : 'This note could not be read.'))
     window.api
       .listInstalledFonts()
       .then((f) => live && setInstalled(f))
@@ -91,7 +93,7 @@ export function SaveAs({ path, mode, readText, format: format0, look: look0, onC
     return () => {
       live = false
     }
-  }, [path, readText])
+  }, [path, readText, prepareFolder])
 
   // The sheet is laid out at its real width and scaled down to fit the well, so
   // the preview wraps lines exactly where the saved page will.
@@ -200,7 +202,10 @@ export function SaveAs({ path, mode, readText, format: format0, look: look0, onC
           <header className="saveas-head">
             <div className="min-w-0">
               <div className="prompt-title mb-0">{mode === 'print' ? 'Print' : 'Save as'}</div>
-              <div className="truncate text-[12.5px] text-ink-500">{note?.title ?? ' '}</div>
+              <div className="truncate text-[12.5px] text-ink-500">
+                {note?.title ?? ' '}
+                {note?.folder && ` · ${note.folder.notes} ${note.folder.notes === 1 ? 'note' : 'notes'}`}
+              </div>
             </div>
             <button className="saveas-x" aria-label="Close" data-tip="Close" onClick={close}>
               <Icon name="x" className="h-4 w-4" />
@@ -244,6 +249,20 @@ export function SaveAs({ path, mode, readText, format: format0, look: look0, onC
                 line="This space's fonts and colours, on white paper."
               />
             </div>
+            {note?.folder && (
+              <p className="saveas-aside">
+                {shown === 'html'
+                  ? 'The notes follow one another, each under its name.'
+                  : 'Each note starts on a new page, under its name.'}{' '}
+                A link to another note in the folder jumps to it.
+                {note.folder.otherFiles > 0 &&
+                  (note.folder.otherFiles === 1
+                    ? " The one other file here isn't a note, so it's left out."
+                    : ` The ${note.folder.otherFiles} other files here aren't notes, so they're left out.`)}
+                {note.folder.unread.length > 0 &&
+                  ` ${note.folder.unread.join(', ')} couldn't be read, so ${note.folder.unread.length === 1 ? 'it is' : 'they are'} left out.`}
+              </p>
+            )}
             {note?.hasStandIns && (
               <p className="saveas-aside">Voice notes and videos can't go on a page, so each one shows as a label with its name.</p>
             )}

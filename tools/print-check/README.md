@@ -24,6 +24,14 @@ Pure parts (markdown → page HTML, the font-file allow-check) are in `npm test`
    saved web page, launch Chrome for Testing from `~/Library/Caches/ms-playwright/chromium-*/`.
 5. Look at the PDF: `qlmanage -t -s 1300 -o <dir> file.pdf` shows page 1 only.
 
+## A whole folder (2026-11-26)
+`python3 seed_folder.py <vault> <ud>`, launch as in step 3 (quietly: `NODE_OPTIONS="--require <copy of
+tools/app-check/quiet.cjs>"` — a path with spaces breaks NODE_OPTIONS, so copy it somewhere without), then
+`S=<shots> PORT=<port> FORMAT=PDF SAVE=1 node folder.js` (also `FORMAT="Web page"`, and `EMPTY=Empty` after
+`mkdir <vault>/School/Physics/Empty` for the no-notes message). Seen on the Mac: 5 pages in the sidebar's order, 8
+links that jump inside the PDF (named destinations) and the web page, Rome and a missing note left as words, the
+PDF and the other-file line, no window for an empty folder.
+
 ## What was seen (Mac, 2026-11-03)
 Frontmatter, block tag, `[[links]]` as words, colour marks, maths + price-as-text, ticks and a nested
 bullet, table, toggle (printed open), 2400px picture shrunk and inline, voice note / video / remote

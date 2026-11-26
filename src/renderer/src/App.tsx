@@ -6,6 +6,8 @@ import type { EditorView } from '@codemirror/view'
 import { ContextMenu, type MenuItem } from './ContextMenu'
 import type { PrintMode } from './print/page'
 import { SaveAs, type SaveAsMode } from './print/SaveAs'
+import { folderPlan, type FolderPlan } from './print/folder'
+import { prepareFolder } from './print/folderPage'
 import { clearAssetCaches } from './editor/assetCache'
 import { forgetChanged } from './searchCache'
 import { checkMainIsCurrent } from './boot'
@@ -3745,7 +3747,7 @@ export default function App(): React.JSX.Element {
    *  reading (Reuben, 2026-10-26). */
   /** Save as… / Print… for a note (print/SaveAs.tsx). The format and look last
    *  chosen open next time, for as long as the app is open. */
-  const [saveAs, setSaveAs] = useState<{ path: string; mode: SaveAsMode } | null>(null)
+  const [saveAs, setSaveAs] = useState<{ path: string; mode: SaveAsMode; plan?: FolderPlan } | null>(null)
   const saveChoice = useRef<{ format: 'pdf' | 'html'; look: PrintMode }>({ format: 'pdf', look: 'plain' })
   const openSaveAs = (p: string | null, mode: SaveAsMode): void => {
     if (!p || !/\.md$/i.test(p)) {
@@ -3759,6 +3761,31 @@ export default function App(): React.JSX.Element {
   const readSaveAsText = useCallback(
     async (): Promise<string> => (saveAsPath ? (docsRef.current.get(saveAsPath) ?? (await window.api.readNote(saveAsPath))) : ''),
     [saveAsPath]
+  )
+  /** A whole folder, from its sidebar right-click: every note in it as one page, in the
+   *  order the sidebar shows them (print/folder.ts). Folders inside it come too. */
+  const openSaveAsFolder = (node: TreeNode, mode: SaveAsMode): void => {
+    // From the whole tree: the row's own copy has its pinned notes lifted out into Pinned.
+    const plan = folderPlan(findNode(tree, node.path) ?? node, workspace, space.freeArrange, true)
+    if (!plan.notes.length) {
+      flash(mode === 'print' ? 'There are no notes in this folder to print.' : 'There are no notes in this folder to save.')
+      return
+    }
+    setSaveAs({ path: node.path, mode, plan })
+  }
+  const saveAsPlan = saveAs?.plan
+  const prepareSaveAsFolder = useMemo(
+    () =>
+      saveAsPath && saveAsPlan
+        ? () =>
+            prepareFolder(
+              saveAsPath,
+              saveAsPlan,
+              async (p) => docsRef.current.get(p) ?? (await window.api.readNote(p)),
+              vaultNotesKept.current
+            )
+        : undefined,
+    [saveAsPath, saveAsPlan]
   )
 
   const archiveOpenNote = (p: string | null): void => {
@@ -4525,6 +4552,13 @@ export default function App(): React.JSX.Element {
                 { label: 'Earlier versions…', onClick: () => setHistoryFor(node.path) },
                 { label: 'Save as…', onClick: () => openSaveAs(node.path, 'save') },
                 { label: 'Print…', onClick: () => openSaveAs(node.path, 'print') }
+              ]
+            : []),
+          // A folder: all its notes as one file (print/folder.ts).
+          ...(node.type === 'dir'
+            ? [
+                { label: 'Save as…', onClick: () => openSaveAsFolder(node, 'save') },
+                { label: 'Print…', onClick: () => openSaveAsFolder(node, 'print') }
               ]
             : []),
           { label: 'Move to bin', danger: true, onClick: () => trash([node.path]) }
@@ -5724,6 +5758,7 @@ export default function App(): React.JSX.Element {
           path={saveAs.path}
           mode={saveAs.mode}
           readText={readSaveAsText}
+          prepareFolder={prepareSaveAsFolder}
           format={saveChoice.current.format}
           look={saveChoice.current.look}
           onChoose={(format, look) => (saveChoice.current = { format, look })}

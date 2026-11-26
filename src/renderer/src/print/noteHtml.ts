@@ -46,9 +46,12 @@ const wikiLink: TokenizerAndRendererExtension = {
   },
   tokenizer(src) {
     const m = /^\[\[([^[\]\n]+)\]\]/.exec(src)
-    return m ? { type: 'wikiLink', raw: m[0], text: wikiLinkLabel(m[1]) } : undefined
+    return m ? { type: 'wikiLink', raw: m[0], text: wikiLinkLabel(m[1]), inner: m[1] } : undefined
   },
-  renderer: (t) => `<span class="wikilink">${esc(String(t.text))}</span>`
+  // `data-link` is what was written inside the brackets, so a whole folder saved as one
+  // file can turn a link to another note in it into a jump (print/folder.ts). page.ts
+  // removes it once read.
+  renderer: (t) => `<span class="wikilink" data-link="${esc(String(t.inner))}">${esc(String(t.text))}</span>`
 }
 
 /** MathML, not KaTeX's HTML: the printed page can't load KaTeX's stylesheet or

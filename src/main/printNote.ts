@@ -82,7 +82,7 @@ export async function printNote(parent: BrowserWindow, req: PrintNoteRequest): P
     return { ok: 'failed', reason: 'bad request' }
   }
   if (req.html.length + req.css.length > PRINT_MAX_BYTES) {
-    return { ok: 'failed', reason: 'This note is too big to print in one go.' }
+    return { ok: 'failed', reason: 'This is too big to print in one go.' }
   }
   const title = req.title.trim() || 'Note'
 

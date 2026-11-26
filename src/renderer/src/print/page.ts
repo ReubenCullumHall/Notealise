@@ -115,11 +115,20 @@ function standIn(kind: string | null, target: string): HTMLElement {
   return placeholder(kind === 'audio' ? 'Voice note' : kind === 'video' ? 'Video' : 'Picture', target)
 }
 
+/** Where a link lands when a whole folder is one file (print/folder.ts): the id of
+ *  the note's section, or null to leave the link as words. */
+export interface Jumps {
+  /** what was written inside `[[ ]]`, and the note it was written in */
+  wiki: (inner: string, fromPath: string) => string | null
+  /** a markdown link's note, as a vault path */
+  file: (rel: string) => string | null
+}
+
 /**
  * The note's body as safe HTML for the page. `notePath` is where the note lives,
  * for the pictures whose targets are written relative to it.
  */
-export async function buildBody(text: string, notePath: string): Promise<string> {
+export async function buildBody(text: string, notePath: string, jump?: Jumps): Promise<string> {
   const frag = DOMPurify.sanitize(noteBodyHtml(text), {
     RETURN_DOM_FRAGMENT: true,
     FORBID_TAGS: ['style', 'form', 'button', 'select', 'textarea', 'link', 'meta', 'base'],
@@ -145,10 +154,26 @@ export async function buildBody(text: string, notePath: string): Promise<string>
   })
 
   // Links to another note or file mean nothing on paper; a web link keeps its address.
+  // A folder saved whole (`jump`) turns a link to another note in it into a jump within the file.
   root.querySelectorAll('a').forEach((a) => {
     const href = a.getAttribute('href') ?? ''
+    const rel = jump && /\.md$/i.test(href.split(/[?#]/)[0]) ? resolveVaultPath(href.split(/[?#]/)[0], notePath) : null
+    const id = rel ? jump?.file(rel) : null
     if (/^(https?:|mailto:)/i.test(href)) a.setAttribute('href', href)
-    else a.replaceWith(...Array.from(a.childNodes))
+    else if (id) {
+      a.setAttribute('href', `#${id}`)
+      a.classList.add('jump')
+    } else a.replaceWith(...Array.from(a.childNodes))
+  })
+  root.querySelectorAll('span.wikilink').forEach((s) => {
+    const id = jump?.wiki(s.getAttribute('data-link') ?? '', notePath)
+    s.removeAttribute('data-link')
+    if (!id) return
+    const a = document.createElement('a')
+    a.className = 'wikilink jump'
+    a.setAttribute('href', `#${id}`)
+    a.append(...Array.from(s.childNodes))
+    s.replaceWith(a)
   })
 
   const pictures = Array.from(root.querySelectorAll('img'))
@@ -458,6 +483,7 @@ details>:not(summary){margin-left:1.2em}
 math{font-size:1.1em}
 mark{background-color:#fff3a3;color:inherit;padding:0 .08em}
 @media screen{body{max-width:44rem;margin:0 auto;padding:3rem 1.5rem 4rem}}
+.folder-note+.folder-note{break-before:page}.folder-note>:first-child{margin-top:0}a.wikilink{border-bottom:0}@media screen{.folder-note+.folder-note{margin-top:3em;padding-top:2.5em;border-top:1px solid ${t.rule}}}
 ${hl}${tc}
 `.trim()
 }
@@ -476,6 +502,10 @@ export interface PreparedNote {
   body: string
   /** a voice note, video or web picture stood in for by a label */
   hasStandIns: boolean
+  /** A whole folder (print/folder.ts): how many notes are in the page, the notes
+   *  that could not be read and were left out, and how many other files (PDFs,
+   *  Word…) the folder holds, which are not notes and so are not in it. */
+  folder?: { notes: number; unread: string[]; otherFiles: number }
 }
 
 export async function prepareNote(text: string, notePath: string): Promise<PreparedNote> {
