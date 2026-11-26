@@ -4,7 +4,8 @@ import type { TreeNode } from '../../shared/types'
 import type { Workspace } from '../../shared/workspace'
 import type { EditorView } from '@codemirror/view'
 import { ContextMenu, type MenuItem } from './ContextMenu'
-import type { PrintMode } from './print/page'
+import { usesLetter, type PrintMode } from './print/page'
+import type { PaperChoice } from './print/paper'
 import { SaveAs, type SaveAsMode } from './print/SaveAs'
 import { folderPlan, type FolderPlan } from './print/folder'
 import { prepareFolder } from './print/folderPage'
@@ -3748,7 +3749,13 @@ export default function App(): React.JSX.Element {
   /** Save as… / Print… for a note (print/SaveAs.tsx). The format and look last
    *  chosen open next time, for as long as the app is open. */
   const [saveAs, setSaveAs] = useState<{ path: string; mode: SaveAsMode; plan?: FolderPlan } | null>(null)
-  const saveChoice = useRef<{ format: 'pdf' | 'html'; look: PrintMode }>({ format: 'pdf', look: 'plain' })
+  const saveChoice = useRef<{ format: 'pdf' | 'html'; look: PrintMode; paper: PaperChoice }>({
+    format: 'pdf',
+    look: 'plain',
+    // A4 or Letter starts as the computer's region; the ticks start off, so a page
+    // nobody changed saves as it always has.
+    paper: { letter: usesLetter(), numbers: false, header: false }
+  })
   const openSaveAs = (p: string | null, mode: SaveAsMode): void => {
     if (!p || !/\.md$/i.test(p)) {
       flash('Open a note first.')
@@ -5761,7 +5768,9 @@ export default function App(): React.JSX.Element {
           prepareFolder={prepareSaveAsFolder}
           format={saveChoice.current.format}
           look={saveChoice.current.look}
-          onChoose={(format, look) => (saveChoice.current = { format, look })}
+          paper={saveChoice.current.paper}
+          timezone={settings.timezone}
+          onChoose={(format, look, paper) => (saveChoice.current = { format, look, paper })}
           onDone={(r) => {
             setSaveAs(null)
             if ('saved' in r) flash(`Saved ${baseName(r.saved)}.`)

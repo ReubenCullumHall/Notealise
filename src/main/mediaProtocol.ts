@@ -24,7 +24,7 @@
 // tested against a real folder like vault.ts (mediaProtocol.test.ts).
 
 import { randomBytes } from 'node:crypto'
-import { byteRange, mediaPathOf, mediaUrl } from '../shared/mediaUrl'
+import { byteRange, mediaPathOf, mediaUrl, previewIdOf, previewUrl } from '../shared/mediaUrl'
 import { openAsset, type AssetFile } from './vault'
 
 /** New at every launch; never written anywhere. */
@@ -75,9 +75,40 @@ function piecesOf(file: AssetFile, start: number, end: number): ReadableStream<U
 
 const refused = (status: number): Response => new Response(null, { status })
 
+/** The Save as window's preview PDF — made by main itself (`printToPDF` of the
+ *  sealed page, main/printNote.ts), so it is always a real PDF and never anything
+ *  a note supplied. One at a time; a new one replaces it, null lets it go. */
+let preview: { id: string; bytes: Uint8Array } | null = null
+
+export function holdPrintPreview(bytes: Uint8Array | null): string | null {
+  if (!bytes) {
+    preview = null
+    return null
+  }
+  const id = randomBytes(8).toString('hex')
+  preview = { id, bytes }
+  return previewUrl(token, id)
+}
+
+function servePreview(id: string): Response {
+  if (!preview || preview.id !== id) return refused(404)
+  // Framed by Chromium's PDF reader, like a PDF's tab — sent as what it is, never sniffed.
+  return new Response(new Uint8Array(preview.bytes), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/pdf',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+      'Content-Length': String(preview.bytes.byteLength)
+    }
+  })
+}
+
 export async function serveMedia(request: Request): Promise<Response> {
   try {
     if (request.method !== 'GET') return refused(405)
+    const previewId = previewIdOf(request.url, token)
+    if (previewId) return servePreview(previewId)
     const rel = mediaPathOf(request.url, token)
     if (rel === null) return refused(403)
     let file: AssetFile

@@ -4,9 +4,10 @@ import { isInlineDataUrl, kindForFilename, resolveVaultPath } from '../../../sha
 import { baseName, titleOf } from '../../../shared/links'
 import { COLOR_NAMES } from '../../../shared/palette'
 import type { InstalledFont } from '../../../shared/fonts'
-import type { PrintFontFace, PrintNoteRequest, PrintNoteResult } from '../../../shared/printNote'
+import type { PrintFontFace, PrintNoteRequest, PrintNoteResult, PrintPreviewResult } from '../../../shared/printNote'
 import { highlightOnPaper, textOnPaper } from './contrast'
 import { noteBodyHtml, startsWithTitle } from './noteHtml'
+import { marginBoxes, type PaperChoice } from './paper'
 
 // A note, as a printed page: the DOM half. noteHtml.ts turns the markdown into
 // HTML text; this makes it safe, swaps the things paper can't hold (a voice note,
@@ -441,7 +442,9 @@ export function readLook(mode: PrintMode): Look {
 /** The stylesheet. The colours and fonts here are PAPER's, not the app's: a
  *  printed page is always light, so the "no hard-coded colours" rule for app
  *  chrome does not reach it (and it can't — a sealed page has no theme.css). */
-export function printCss(t: PrintTheme, letter: boolean): string {
+/** `margins` is what goes in the page's margin on every page — page numbers, the
+ *  title and date (paper.ts `marginBoxes`); empty for a web page. */
+export function printCss(t: PrintTheme, letter: boolean, margins = ''): string {
   const hl = Object.entries(t.hl).map(([n, c]) => `.hl-${n}{background-color:${c}}`).join('')
   const tc = Object.entries(t.tc).map(([n, c]) => `.tc-${n}{color:${c}}`).join('')
   const head = (n: number, em: string, w: number): string =>
@@ -449,7 +452,7 @@ export function printCss(t: PrintTheme, letter: boolean): string {
     (t.headingBg[n - 1] !== 'transparent' ? `background:${t.headingBg[n - 1]};width:fit-content;` : '') +
     `margin:1.1em 0 .45em}`
   return `
-@page{size:${letter ? 'Letter' : 'A4'};margin:18mm 17mm}
+@page{size:${letter ? 'Letter' : 'A4'};margin:18mm 17mm${margins ? ';' + margins : ''}}
 *{box-sizing:border-box}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{margin:0;background:#fff;color:${t.ink};font:${t.sizePt}pt/${t.leading} ${t.body};overflow-wrap:anywhere}
@@ -523,15 +526,30 @@ export async function prepareNote(text: string, notePath: string): Promise<Prepa
 
 export type SaveFormat = 'pdf' | 'html' | 'print'
 
-export function requestFor(note: PreparedNote, look: Look, format: SaveFormat): PrintNoteRequest {
+/** The paper choices (paper.ts) plus the date the head of each page shows —
+ *  fixed when the window opens, so the preview and the saved page agree. */
+export interface PageSetup extends PaperChoice {
+  date: string
+}
+
+/** Paper size and margin boxes for this format: the choices for a PDF or the
+ *  printer, the computer's region and nothing in the margins for a web page
+ *  (it has no pages — Reuben, 2026-11-26: "PDF and Print only"). */
+function paperOf(format: SaveFormat, look: Look, title: string, page?: PageSetup): { letter: boolean; margins: string } {
+  if (format === 'html' || !page) return { letter: usesLetter(), margins: '' }
+  return { letter: page.letter, margins: marginBoxes(page, title, page.date, look.theme.body, look.theme.muted) }
+}
+
+export function requestFor(note: PreparedNote, look: Look, format: SaveFormat, page?: PageSetup): PrintNoteRequest {
+  const paper = paperOf(format, look, note.title, page)
   return {
     action: format,
     title: note.title,
     html: note.body,
-    css: printCss(look.theme, usesLetter()),
+    css: printCss(look.theme, paper.letter, paper.margins),
     faces: look.faces,
     families: look.families,
-    letter: usesLetter()
+    letter: paper.letter
   }
 }
 
@@ -556,6 +574,13 @@ export function previewDoc(note: PreparedNote, look: Look, format: SaveFormat, i
   )
 }
 
-export async function saveNote(note: PreparedNote, look: Look, format: SaveFormat): Promise<PrintNoteResult> {
-  return window.api.printNote(requestFor(note, look, format))
+export async function saveNote(note: PreparedNote, look: Look, format: SaveFormat, page?: PageSetup): Promise<PrintNoteResult> {
+  return window.api.printNote(requestFor(note, look, format, page))
+}
+
+/** The PDF itself, made by main exactly as Save would make it, to show in the
+ *  window's preview: the only way to show where the pages break and what the
+ *  margins say. (A printout is the same page sent to the printer.) */
+export async function previewPdf(note: PreparedNote, look: Look, format: SaveFormat, page: PageSetup): Promise<PrintPreviewResult> {
+  return window.api.printPreview(requestFor(note, look, format === 'html' ? 'pdf' : format, page))
 }

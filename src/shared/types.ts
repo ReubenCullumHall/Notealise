@@ -23,7 +23,7 @@ import type {
   TransferImportResult,
   TransferInventory
 } from './transfer'
-import type { PrintNoteRequest, PrintNoteResult } from './printNote'
+import type { PrintNoteRequest, PrintNoteResult, PrintPreviewResult } from './printNote'
 import type { DocResult } from './docs'
 import type { NoteVersion } from './noteVersions'
 
@@ -275,6 +275,8 @@ export interface VaultApi {
   /** Send a note, already turned into a page, to the printer or a PDF file.
    *  Main builds the sealed page, asks where to save (PDF) and does the job. */
   printNote(req: PrintNoteRequest): Promise<PrintNoteResult>
+  /** The page as a PDF for the Save as window's preview; null forgets the last one. */
+  printPreview(req: PrintNoteRequest | null): Promise<PrintPreviewResult>
 
   // --- fonts: downloaded or user-imported on THIS install (userData/fonts/) -
   // Bundled fonts (Inter/OpenDyslexic/JetBrains Mono/Fraunces) need none of

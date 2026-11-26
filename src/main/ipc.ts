@@ -12,7 +12,7 @@ import {
 import { exportTransfer, importTransfer, transferInventory } from './transfer'
 import { saveVaultZip } from './vaultZip'
 import type { VaultZipResult } from '../shared/vaultZip'
-import { printNote } from './printNote'
+import { printNote, previewPrint } from './printNote'
 import type { PrintNoteRequest } from '../shared/printNote'
 import { ensureMdnotes } from './mdnotes'
 import { getSettings, readThemeCacheSync, setSettings } from './settings'
@@ -430,6 +430,7 @@ export function registerIpc(window: BrowserWindow): void {
   ipcMain.handle(CH.linkThumb, (_e, url: string) => readLinkThumb(url))
   ipcMain.handle(CH.exportTransfer, () => exportTransfer(activeWindow()))
   ipcMain.handle(CH.printNote, (_e, req: PrintNoteRequest) => printNote(activeWindow(), req))
+  ipcMain.handle(CH.printPreview, (_e, req: PrintNoteRequest | null) => previewPrint(activeWindow(), req))
   ipcMain.handle(CH.importTransfer, (_e, text?: string) => importTransfer(activeWindow(), text))
   ipcMain.handle(CH.transferInventory, () => transferInventory())
   ipcMain.handle(CH.saveVaultZip, () => saveVaultZipFromDialog(activeWindow()))

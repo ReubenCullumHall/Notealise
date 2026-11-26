@@ -32,6 +32,12 @@ tools/app-check/quiet.cjs>"` — a path with spaces breaks NODE_OPTIONS, so copy
 links that jump inside the PDF (named destinations) and the web page, Rome and a missing note left as words, the
 PDF and the other-file line, no window for an empty folder.
 
+6. Paper choices (2026-11-26): `S=<out> PORT=<port> NOTE="<note>" SAVE=1 node paper.js` (open → each tick →
+   US Letter → Web page hides them → back; prints caption + tick states, saves a PDF) and
+   `S=<out> PDFS=<PRINT_TEST_OUT dir> PORT=<port> node paper_more.js` (fast clicking ends on the last choice,
+   Print shows them, a saved web page has no margin boxes, dark theme). Copy `tools/app-check/quiet.cjs` to a
+   path WITHOUT spaces before passing it to `NODE_OPTIONS=--require`.
+
 **Voice notes (2026-11-26):** `OUT=<pdfs> S=<shots> PORT=<port> CHROME=<Chrome for Testing> NOTES=Lecture,Long node voice.js`
 — Web page preview players play, the side notes, Save, then the saved page's players play in a fresh Chrome. `Long` needs
 an hour-long recording added by hand (`Physics/Hour lecture.m4a` + a note pointing at it) to show the size warning.

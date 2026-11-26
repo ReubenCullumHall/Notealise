@@ -313,6 +313,7 @@ const api: VaultApi = {
   revealVaultZip: async () => {},
   onVaultZipProgress: () => () => {},
   printNote: async () => ({ ok: 'cancelled' as const }),
+  printPreview: async () => ({ ok: false as const, reason: 'No preview in the browser' }),
   importTransfer: async () => ({
     cancelled: true,
     presetsAdded: 0,

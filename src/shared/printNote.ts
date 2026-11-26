@@ -46,6 +46,11 @@ export type PrintNoteResult =
   | { ok: 'cancelled' }
   | { ok: 'failed'; reason: string }
 
+/** The PDF made for the Save as window's preview (main/printNote.ts `previewPrint`):
+ *  an address the window frames it from — main holds the one latest preview, and
+ *  only this launch's own page can ask for it — and how many pages it has. */
+export type PrintPreviewResult = { ok: true; url: string; pages: number } | { ok: false; reason: string }
+
 /** The page the print window shows. Built in main, from the pieces above.
  *  `media-src data:` is for a saved web page's voice notes, whose recordings are
  *  packed in as data (renderer print/voicePack.ts, 2026-11-26): the browser's own

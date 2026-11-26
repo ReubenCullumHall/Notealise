@@ -11,9 +11,11 @@ import {
   ownFontUrl,
   type PrintFontFace,
   type PrintNoteRequest,
-  type PrintNoteResult
+  type PrintNoteResult,
+  type PrintPreviewResult
 } from '../shared/printNote'
 import { listInstalledFonts } from './fonts'
+import { holdPrintPreview } from './mediaProtocol'
 
 // Save as (PDF or a web page) / Print. The renderer sends the note as a finished
 // page body plus a stylesheet (shared/printNote.ts); this file seals it in a
@@ -69,7 +71,14 @@ async function fontCss(req: PrintNoteRequest, pageUrl: string): Promise<string> 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-export async function printNote(parent: BrowserWindow, req: PrintNoteRequest): Promise<PrintNoteResult> {
+/** `preview`: make the PDF and hand it over instead of asking where to save it —
+ *  the Save as window's preview (`previewPrint`), made by exactly the path Save
+ *  and Print take, so the pages it shows are the pages you get. */
+export async function printNote(
+  parent: BrowserWindow,
+  req: PrintNoteRequest,
+  preview?: (pdf: Buffer) => void
+): Promise<PrintNoteResult> {
   if (
     !req ||
     (req.action !== 'pdf' && req.action !== 'html' && req.action !== 'print') ||
@@ -88,7 +97,7 @@ export async function printNote(parent: BrowserWindow, req: PrintNoteRequest): P
 
   // Ask where to save BEFORE doing any work, so Cancel is instant.
   let savePath = ''
-  if (req.action !== 'print') {
+  if (!preview && req.action !== 'print') {
     const ext = req.action === 'pdf' ? 'pdf' : 'html'
     const res = await dialog.showSaveDialog(parent, {
       title: req.action === 'pdf' ? 'Save as PDF' : 'Save as a web page',
@@ -108,7 +117,7 @@ export async function printNote(parent: BrowserWindow, req: PrintNoteRequest): P
   // A web page is this same sealed page, kept as one file: pictures and fonts
   // are already inside it, and its policy still lets it load and run nothing
   // when it is opened in a browser.
-  if (req.action === 'html') {
+  if (!preview && req.action === 'html') {
     try {
       await fs.writeFile(savePath, doc, 'utf8')
       return { ok: 'saved', path: savePath }
@@ -143,11 +152,15 @@ export async function printNote(parent: BrowserWindow, req: PrintNoteRequest): P
     // before they do gives a page in the wrong font.
     await w.webContents.executeJavaScript('document.fonts.ready.then(() => true)')
 
-    if (req.action === 'pdf') {
+    if (preview || req.action === 'pdf') {
       const pdf = await w.webContents.printToPDF({
         printBackground: true,
         preferCSSPageSize: true
       })
+      if (preview) {
+        preview(pdf)
+        return { ok: 'saved', path: '' }
+      }
       await fs.writeFile(savePath, pdf)
       return { ok: 'saved', path: savePath }
     }
@@ -166,4 +179,33 @@ export async function printNote(parent: BrowserWindow, req: PrintNoteRequest): P
     if (w && !w.isDestroyed()) w.destroy()
     if (dir) void fs.rm(dir, { recursive: true, force: true }).catch(() => {})
   }
+}
+
+/** How many pages a PDF that `printToPDF` wrote has: one `/Type /Page` object
+ *  each (the tree's own nodes are `/Pages`). For the preview's caption only. */
+export function pdfPageCount(pdf: Uint8Array): number {
+  return (Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length
+}
+
+/** The Save as window's preview: the page as the PDF it would be saved as (or
+ *  printed as — the printer is sent the same page), held by main and framed in
+ *  the window from the media address. null lets the last one go. */
+let previewTurn = 0
+
+export async function previewPrint(parent: BrowserWindow, req: PrintNoteRequest | null): Promise<PrintPreviewResult> {
+  // Main holds ONE preview. Choices clicked quickly start several; one that
+  // finishes after a later one (or after the window closed) must not replace it,
+  // or the frame showing the later one is left pointing at nothing.
+  const turn = ++previewTurn
+  if (!req) {
+    holdPrintPreview(null)
+    return { ok: false, reason: 'cleared' }
+  }
+  let made = null as Buffer | null
+  const res = await printNote(parent, req, (pdf) => (made = pdf))
+  if (turn !== previewTurn) return { ok: false, reason: 'superseded' }
+  if (res.ok === 'failed') return { ok: false, reason: res.reason }
+  if (!made) return { ok: false, reason: 'no page' }
+  const url = holdPrintPreview(made)
+  return url ? { ok: true, url, pages: pdfPageCount(made) } : { ok: false, reason: 'no page' }
 }

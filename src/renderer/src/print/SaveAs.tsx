@@ -2,6 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon, type IconName } from '../icons'
 import type { InstalledFont } from '../../../shared/fonts'
 import { prepareNote, previewDoc, readLook, saveNote, usesLetter, type PreparedNote, type PrintMode, type SaveFormat } from './page'
+import { previewPdf, type PageSetup } from './page'
+import type { PaperChoice } from './paper'
+import { Tick } from '../settings/primitives'
+import { formatDate } from '../intl'
 import { LARGE_FILE_BYTES, packRecordings, sizeWords, webBodyOf, type WebBody } from './voicePack'
 
 // Save as… / Print… for a note (Reuben, 2026-11-03: "a notealise menu to choose
@@ -31,10 +35,24 @@ interface Props {
   /** the choices last used, so the window opens on them */
   format: 'pdf' | 'html'
   look: PrintMode
-  onChoose: (format: 'pdf' | 'html', look: PrintMode) => void
+  /** the paper choices last used (PDF and Print only) — A4 or Letter starts as
+   *  the computer's region */
+  paper: PaperChoice
+  /** Settings → General's time zone, for the date at the head of each page */
+  timezone: string
+  onChoose: (format: 'pdf' | 'html', look: PrintMode, paper: PaperChoice) => void
   /** saved or sent to the printer: the window closes and App says where it went */
   onDone: (result: { saved: string } | { printed: true }) => void
   onClose: () => void
+}
+
+/** The paged preview's frame, the shape of one page and as big as the well
+ *  allows, so the PDF reader's whole-page view fills it edge to edge — its own
+ *  dark ground then shows only between pages, as you scroll. */
+function pdfSheet(box: { w: number; h: number }, letter: boolean): React.CSSProperties {
+  const tall = letter ? 11 / 8.5 : 297 / 210
+  const h = Math.max(0, Math.min(box.h - 24 - 16, (box.w - 48) * tall))
+  return { width: Math.round(h / tall), height: Math.round(h) }
 }
 
 /** Width of the sheet the preview lays out at, in CSS pixels: A4 or Letter for
@@ -68,7 +86,7 @@ function Choice({
   )
 }
 
-export function SaveAs({ path, mode, readText, prepareFolder, format: format0, look: look0, onChoose, onDone, onClose }: Props): React.JSX.Element {
+export function SaveAs({ path, mode, readText, prepareFolder, format: format0, look: look0, paper: paper0, timezone, onChoose, onDone, onClose }: Props): React.JSX.Element {
   const [note, setNote] = useState<PreparedNote | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [format, setFormat] = useState<'pdf' | 'html'>(format0)
@@ -76,6 +94,14 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
   const [busy, setBusy] = useState(false)
   const [installed, setInstalled] = useState<InstalledFont[]>([])
   const shown: SaveFormat = mode === 'print' ? 'print' : format
+  // PDF and Print have pages, so they get the paper choices and a preview that is
+  // the PDF itself; a web page has neither (Reuben, 2026-11-26).
+  const paged = shown === 'pdf' || shown === 'print'
+  const [paper, setPaper] = useState<PaperChoice>(paper0)
+  // The date at the head of each page: today, fixed as the window opens, so the
+  // preview and the saved page say the same.
+  const date = useMemo(() => formatDate(Date.now(), 'full', timezone) ?? '', [timezone])
+  const page = useMemo<PageSetup>(() => ({ ...paper, date }), [paper, date])
 
   // Both looks are read once, as the window opens: reading one flips the page's
   // theme for an instant (page.ts `readLight`), which must not happen while you
@@ -130,6 +156,57 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
     [shownNote, looks, look, shown, installed]
   )
 
+  // The paged preview is the real PDF, made by main the way Save makes it
+  // (page.ts `previewPdf`) — the only way to show where pages break and what the
+  // margins say. Remade a moment after each change; the last one stays up until
+  // the next has drawn, so a click never blanks the page.
+  const [pdf, setPdf] = useState<{ url: string; pages: number; letter: boolean } | null>(null)
+  const [pdfNext, setPdfNext] = useState<{ url: string; pages: number; letter: boolean } | null>(null)
+  const [pdfFailed, setPdfFailed] = useState(false)
+  const hadPdf = useRef(false)
+  useEffect(() => {
+    if (!note || !paged) return
+    let live = true
+    const t = setTimeout(
+      () => {
+        previewPdf(note, looks[look], shown, page)
+          .then((r) => {
+            if (!live) return
+            if (r.ok) {
+              setPdfFailed(false)
+              setPdfNext({ url: r.url, pages: r.pages, letter: page.letter })
+            } else if (r.reason !== 'superseded') setPdfFailed(true)
+          })
+          .catch(() => live && setPdfFailed(true))
+      },
+      hadPdf.current ? 120 : 0
+    )
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [note, looks, look, shown, page, paged])
+  // Main holds the one latest preview; let it go when the window does.
+  useEffect(
+    () => () => {
+      void window.api.printPreview(null).catch(() => {})
+    },
+    []
+  )
+  const showPdf = (): void => {
+    // The reader has loaded; give it a moment to draw the first page before the
+    // old one is taken away.
+    window.setTimeout(() => {
+      setPdfNext((next) => {
+        if (next) {
+          hadPdf.current = true
+          setPdf(next)
+        }
+        return null
+      })
+    }, 150)
+  }
+
   const boxRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     boxRef.current?.focus()
@@ -157,11 +234,11 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
     if (!note || busy) return
     setBusy(true)
     setFailed(null)
-    onChoose(format, look)
+    onChoose(format, look, paper)
     try {
       // A web page's recordings are read and packed in only now, as it is saved.
       const saved = webFor && web ? { ...note, body: await packRecordings(web.html) } : note
-      const res = await saveNote(saved, looks[look], shown)
+      const res = await saveNote(saved, looks[look], shown, page)
       if (res.ok === 'saved') onDone({ saved: res.path })
       else if (res.ok === 'printed') onDone({ printed: true })
       else if (res.ok === 'failed') {
@@ -194,7 +271,25 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
         }}
       >
         <div ref={well} className={'saveas-well' + (shown === 'html' ? ' web' : '')} aria-label="Preview">
-          {note && (
+          {note && paged && (
+            <div className="saveas-pdf" style={pdfSheet(box, (pdfNext ?? pdf)?.letter ?? paper.letter)}>
+              {[pdf, pdfNext].map(
+                (p, i) =>
+                  p && (
+                    <iframe
+                      key={p.url}
+                      title="Preview"
+                      // the reader's own bar and page list hidden: this is a preview, not a reader
+                      src={`${p.url}#toolbar=0&navpanes=0&view=Fit`}
+                      tabIndex={-1}
+                      className={i === 1 ? 'next' : ''}
+                      onLoad={i === 1 ? showPdf : undefined}
+                    />
+                  )
+              )}
+            </div>
+          )}
+          {note && !paged && (
             <div
               className="saveas-sheet"
               style={{ width: sheetPx * scale, height: shown === 'html' ? box.h : box.h - pad }}
@@ -212,8 +307,13 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
               />
             </div>
           )}
-          {note && shown !== 'html' && <p className="saveas-caption">{usesLetter() ? 'US Letter page' : 'A4 page'}</p>}
-          {!note && !failed && <p className="saveas-wait">Making the page…</p>}
+          {note && paged && pdf && (
+            <p className="saveas-caption">
+              {pdf.letter ? 'US Letter' : 'A4'} · {pdf.pages} {pdf.pages === 1 ? 'page' : 'pages'}
+            </p>
+          )}
+          {note && paged && !pdf && pdfFailed && <p className="saveas-wait">The preview couldn't be made.</p>}
+          {((!note && !failed) || (note && paged && !pdf && !pdfFailed)) && <p className="saveas-wait">Making the page…</p>}
         </div>
 
         <div className="saveas-side">
@@ -267,6 +367,40 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
                 line="This space's fonts and colours, on white paper."
               />
             </div>
+            {paged && (
+              <div>
+                <div className="saveas-paper-row">
+                  <p className="saveas-label">Paper</p>
+                  <div className="saveas-seg" role="radiogroup" aria-label="Paper size">
+                    {(
+                      [
+                        [false, 'A4'],
+                        [true, 'US Letter']
+                      ] as const
+                    ).map(([letter, label]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="radio"
+                        aria-checked={paper.letter === letter}
+                        className={paper.letter === letter ? 'on' : ''}
+                        onClick={() => setPaper((p) => ({ ...p, letter }))}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="saveas-ticks">
+                  <Tick on={paper.numbers} onClick={() => setPaper((p) => ({ ...p, numbers: !p.numbers }))} label="Page numbers" />
+                  <Tick
+                    on={paper.header}
+                    onClick={() => setPaper((p) => ({ ...p, header: !p.header }))}
+                    label="Title and date at the top"
+                  />
+                </div>
+              </div>
+            )}
             {note?.folder && (
               <p className="saveas-aside">
                 {shown === 'html'

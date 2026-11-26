@@ -55,6 +55,7 @@ const api: VaultApi = {
     }
   },
   printNote: (req) => ipcRenderer.invoke(CH.printNote, req),
+  printPreview: (req) => ipcRenderer.invoke(CH.printPreview, req),
   listInstalledFonts: () => ipcRenderer.invoke(CH.listInstalledFonts),
   downloadFont: (id) => ipcRenderer.invoke(CH.downloadFont, id),
   importCustomFont: () => ipcRenderer.invoke(CH.importCustomFont),

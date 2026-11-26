@@ -66,6 +66,9 @@ export const CH = {
   /** renderer -> main: a note, already turned into a page (shared/printNote.ts),
    *  to save as a PDF or send to the printer. See main/printNote.ts. */
   printNote: 'note:print',
+  /** renderer -> main: the same page made into a PDF for the Save as window's
+   *  preview only; null lets the last one go. */
+  printPreview: 'note:print-preview',
   /** renderer -> main: fonts downloaded or imported on THIS install
    *  (userData/fonts/) — see shared/fonts.ts and main/fonts.ts */
   listInstalledFonts: 'fonts:listInstalled',

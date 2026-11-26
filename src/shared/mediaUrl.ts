@@ -44,6 +44,28 @@ export function mediaPathOf(url: string, token: string): string | null {
   return rel ? rel : null
 }
 
+/** The Save as window's preview PDF (main/printNote.ts `previewPrint`). Not a vault
+ *  file: main holds the one latest preview in memory, and `id` names it, so a
+ *  frame still showing an older one is told it has gone rather than shown the new. */
+export function previewUrl(token: string, id: string): string {
+  return `${MEDIA_SCHEME}://${token}/?preview=${encodeURIComponent(id)}`
+}
+
+/** The preview an address names — null unless it is one of ours, carries this
+ *  launch's token and names a preview (and no vault path). */
+export function previewIdOf(url: string, token: string): string | null {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== `${MEDIA_SCHEME}:`) return null
+  if (!token || parsed.host !== token) return null
+  if (parsed.searchParams.has('p')) return null
+  return parsed.searchParams.get('preview') || null
+}
+
 /** Which bytes a request wants. `whole` when it names no range (or one this does
  *  not understand — a server may ignore those); `none` when the range starts past
  *  the end of the file. */

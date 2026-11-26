@@ -14,7 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { AWKWARD_NAMES } from '../shared/awkwardNames'
 import { MEDIA_SCHEME, mediaUrl } from '../shared/mediaUrl'
-import { mediaAddress, serveMedia } from './mediaProtocol'
+import { holdPrintPreview, mediaAddress, serveMedia } from './mediaProtocol'
 import { setVaultRoot } from './vault'
 
 let root = ''
@@ -214,5 +214,47 @@ describe('the media address, refused', () => {
     await expect(mediaAddress('Biology')).rejects.toThrow()
     // structured clone delivers anything, whatever the type says
     await expect(mediaAddress(['Biology', 'cell.png'] as unknown as string)).rejects.toThrow()
+  })
+})
+
+// The Save as window's preview PDF (main/printNote.ts `previewPrint`): one at a
+// time, from memory, never sniffed, and only with this launch's token.
+describe('the print preview, served from the same address', () => {
+  afterEach(() => {
+    holdPrintPreview(null)
+  })
+
+  it('serves the one held preview as a PDF', async () => {
+    const url = holdPrintPreview(new TextEncoder().encode('%PDF-1.4 fake'))!
+    const res = await get(url)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/pdf')
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(new TextDecoder().decode(await bodyOf(res))).toBe('%PDF-1.4 fake')
+  })
+
+  it('forgets the old one when a new one is held, and both when let go', async () => {
+    const first = holdPrintPreview(new TextEncoder().encode('one'))!
+    const second = holdPrintPreview(new TextEncoder().encode('two'))!
+    expect((await get(first)).status).toBe(404)
+    expect((await get(second)).status).toBe(200)
+    holdPrintPreview(null)
+    expect((await get(second)).status).toBe(404)
+  })
+
+  it('is refused without this launch’s token', async () => {
+    const url = holdPrintPreview(new TextEncoder().encode('x'))!
+    const id = new URL(url).searchParams.get('preview')!
+    expect((await get(`${MEDIA_SCHEME}://${'0'.repeat(32)}/?preview=${id}`)).status).toBe(403)
+    expect((await get(url)).status).toBe(200) // the control
+  })
+
+  it('never turns a vault-file address into a preview, or the other way round', async () => {
+    holdPrintPreview(new TextEncoder().encode('PREVIEW'))
+    const real = await mediaAddress('Biology/cell.png')
+    const both = new URL(real)
+    both.searchParams.set('preview', 'anything')
+    const res = await get(both.toString())
+    expect(new TextDecoder().decode(await bodyOf(res))).toBe('PNGDATA-0123456789')
   })
 })
