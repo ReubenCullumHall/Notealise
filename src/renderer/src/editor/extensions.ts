@@ -17,6 +17,7 @@ import { attachDeleteKeys, embedSelectionAttr } from './attachSelect'
 import { scrollbarReveal } from './scrollbarReveal'
 import { webLinkGestures } from './webLinkPass'
 import { blockPick } from './blockPick'
+import { richCopy, richPaste, richPasteInBoxes } from './richCopy'
 import { taskClick } from './taskPass'
 import { blockMath } from './blockMath'
 import { blockGuard } from './blockGuard'
@@ -165,6 +166,10 @@ export function baseExtensions(links?: LinkHandlersRef): Extension[] {
     // Enter) — the other half of never showing them (cursorSnap.ts).
     cursorSnap,
     imageClick,
+    // A copy from a note pasted back into one keeps its formatting (richCopy.ts). First, so the
+    // markdown lands before the file and address pastes look at the bare words.
+    richPaste,
+    richPasteInBoxes,
     attachInput,
     // A pasted web address becomes its title or a player, with a bar to pick
     // the other (pasteLink.ts). After attachInput, which claims file pastes.
@@ -176,6 +181,9 @@ export function baseExtensions(links?: LinkHandlersRef): Extension[] {
     // Cmd/Ctrl+click picks several blocks; copy, cut and delete act on them all (blockPick.ts).
     // After the link gestures, so a Cmd+click on a link still opens it behind.
     blockPick,
+    // Copy and cut with formatting for other apps, and the right-click Copy / Copy without
+    // formatting on selected words (richCopy.ts). After blockPick, which copies picked blocks.
+    richCopy,
     taskClick,
     // Toggle lists: the arrow, the indent and the hidden lines (toggleList.ts).
     // Ahead of blockMath and blockTable, which ask it what is hidden.

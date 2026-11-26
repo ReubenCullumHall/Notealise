@@ -3,6 +3,7 @@ import { EditorView, keymap } from '@codemirror/view'
 import { blockRange, type BlockRange } from './blockMove'
 import { attachmentFileOf } from './attachSelect'
 import { linkEnv, linkHandlersFacet } from './linkEnv'
+import { writeClipboard } from './richCopy'
 import { ANCHOR, type MediaOrigin } from '../../../shared/workspace'
 
 // Picking several blocks at once, the way the sidebar picks several notes (Reuben, 2026-11-07:
@@ -270,8 +271,9 @@ export function pickedMedia(state: EditorState): { file: string; origin: MediaOr
 function onCopy(e: ClipboardEvent, view: EditorView, cut: boolean): boolean {
   if (!isMultiPick(view.state) || !e.clipboardData) return false
   e.preventDefault()
-  e.clipboardData.clearData()
-  e.clipboardData.setData('text/plain', pickedText(view.state).split('\n').join(view.state.lineBreak))
+  // With formatting, like any copy (richCopy.ts): picked blocks paste into another app as they look,
+  // and back into a note as they were.
+  writeClipboard(e.clipboardData, pickedText(view.state), view.state)
   if (cut && !view.state.readOnly) removePicked(view)
   return true
 }

@@ -13,5 +13,8 @@ ln -sfn ~/notes-app-mac/node_modules "$WORK/real/node_modules"
 printf '# Start\n\nhello\n' > "$WORK/vault/Test/Start.md"
 echo '{"spaces":[{"folder":"Test","emoji":"🧪","markdownPro":true}],"playStartupAnimation":false}' > "$WORK/vault/.mdnotes/settings.json"
 printf '{"vaultPath":"%s","hasOnboarded":true}' "$WORK/vault" > "$WORK/ud/config.json"
-(env -u ELECTRON_RUN_AS_NODE nohup "$E" "$WORK/real/out/main/index.js" --user-data-dir="$WORK/ud" --remote-debugging-port=9333 > "$WORK/app.log" 2>&1 &)
+# Quiet (memory feedback-test-windows-dont-steal-focus): off-screen, never takes Reuben's focus, timers at full
+# speed — app-check's hook. SHOW=1 to watch the window.
+QUIET=""; [ -z "$SHOW" ] && QUIET="--require \"$REPO/tools/app-check/quiet.cjs\""
+(env -u ELECTRON_RUN_AS_NODE NODE_OPTIONS="$QUIET" nohup "$E" "$WORK/real/out/main/index.js" --user-data-dir="$WORK/ud" --remote-debugging-port=9333 --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling > "$WORK/app.log" 2>&1 &)
 sleep 8 && echo "app up on :9333 — now: python3 realtest.py | realtype.py | realedge.py (WORK=$WORK)"
