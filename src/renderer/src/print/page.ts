@@ -524,7 +524,7 @@ export async function prepareNote(text: string, notePath: string): Promise<Prepa
   return { title, body, hasStandIns: body.includes('class="media-note"') }
 }
 
-export type SaveFormat = 'pdf' | 'html' | 'print'
+export type SaveFormat = 'pdf' | 'html' | 'docx' | 'print'
 
 /** The paper choices (paper.ts) plus the date the head of each page shows —
  *  fixed when the window opens, so the preview and the saved page agree. */
@@ -536,7 +536,8 @@ export interface PageSetup extends PaperChoice {
  *  printer, the computer's region and nothing in the margins for a web page
  *  (it has no pages — Reuben, 2026-11-26: "PDF and Print only"). */
 function paperOf(format: SaveFormat, look: Look, title: string, page?: PageSetup): { letter: boolean; margins: string } {
-  if (format === 'html' || !page) return { letter: usesLetter(), margins: '' }
+  // a Word file too: its paper choices aren't shown (they are for PDF and Print)
+  if (format === 'html' || format === 'docx' || !page) return { letter: usesLetter(), margins: '' }
   return { letter: page.letter, margins: marginBoxes(page, title, page.date, look.theme.body, look.theme.muted) }
 }
 

@@ -43,6 +43,13 @@ PDF and the other-file line, no window for an empty folder.
 an hour-long recording added by hand (`Physics/Hour lecture.m4a` + a note pointing at it) to show the size warning.
 Set `OUT` before `S` on the command line: zsh reads `S=$S/x OUT=$S/y` left to right.
 
+**Word document (2026-11-26):** `python3 seed_docx.py <vault>` after seed.py (adds "Word": lists that restart and
+start at 3, nested quote, a flow chart, a formula in a heading, a picture in a list, a table, odd characters), launch as
+in step 3, then `OUT=<PRINT_TEST_OUT dir> S=<shots> PORT=<port> NOTES=Word,Waves,More,Lecture LOOKS="Plain page,Keep my look" node docx.js`
+— one line per file (time, failure, paper choices hidden). Look at them with `qlmanage -t -s 1400 -o <dir> <file>.docx`
+(page 1 only). A folder: `FORMAT="Word document" SAVE=1 node folder.js` on seed_folder.py's vault, then count
+`w:anchor` / `w:bookmarkStart` / `w:pageBreakBefore` in `word/document.xml` (seen: 8 links, 4 bookmarks, 4 page breaks).
+
 ## What was seen (Mac, 2026-11-03)
 Frontmatter, block tag, `[[links]]` as words, colour marks, maths + price-as-text, ticks and a nested
 bullet, table, toggle (printed open), 2400px picture shrunk and inline, voice note / video / remote

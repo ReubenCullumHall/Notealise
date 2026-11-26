@@ -33,14 +33,14 @@ interface Props {
    *  (print/folderPage.ts). `readText` is not used then. */
   prepareFolder?: () => Promise<PreparedNote>
   /** the choices last used, so the window opens on them */
-  format: 'pdf' | 'html'
+  format: 'pdf' | 'html' | 'docx'
   look: PrintMode
   /** the paper choices last used (PDF and Print only) — A4 or Letter starts as
    *  the computer's region */
   paper: PaperChoice
   /** Settings → General's time zone, for the date at the head of each page */
   timezone: string
-  onChoose: (format: 'pdf' | 'html', look: PrintMode, paper: PaperChoice) => void
+  onChoose: (format: 'pdf' | 'html' | 'docx', look: PrintMode, paper: PaperChoice) => void
   /** saved or sent to the printer: the window closes and App says where it went */
   onDone: (result: { saved: string } | { printed: true }) => void
   onClose: () => void
@@ -89,7 +89,7 @@ function Choice({
 export function SaveAs({ path, mode, readText, prepareFolder, format: format0, look: look0, paper: paper0, timezone, onChoose, onDone, onClose }: Props): React.JSX.Element {
   const [note, setNote] = useState<PreparedNote | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
-  const [format, setFormat] = useState<'pdf' | 'html'>(format0)
+  const [format, setFormat] = useState<'pdf' | 'html' | 'docx'>(format0)
   const [look, setLook] = useState<PrintMode>(look0)
   const [busy, setBusy] = useState(false)
   const [installed, setInstalled] = useState<InstalledFont[]>([])
@@ -347,6 +347,13 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
                   icon="globe"
                   title="Web page"
                   line="One HTML file that opens in any browser."
+                />
+                <Choice
+                  on={format === 'docx'}
+                  onPick={() => setFormat('docx')}
+                  icon="fileLines"
+                  title="Word document"
+                  line="Opens in Word, Pages and Google Docs, ready to edit."
                 />
               </div>
             )}

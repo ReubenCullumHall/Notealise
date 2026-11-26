@@ -85,7 +85,9 @@ function findLicenseTextOnDisk(lockKey) {
 // package as well (~18 MB, removed 2026-09-11). They still SHIP — inside that
 // bundle — so their licences still belong here. Which devDependencies those are
 // is read off the renderer's own imports rather than kept as a list, so a new
-// renderer library cannot be left out.
+// renderer library cannot be left out. Main's imports are read too: a devDependency
+// main imports is bundled into out/main the same way (`docx`, Save as → Word
+// document, 2026-11-26) — `electron` itself excepted, which main runs inside.
 function rendererImports() {
   const found = new Set()
   const walk = (dir) => {
@@ -102,6 +104,8 @@ function rendererImports() {
     }
   }
   walk(path.join(ROOT, 'src/renderer'))
+  walk(path.join(ROOT, 'src/main'))
+  found.delete('electron')
   return found
 }
 
@@ -127,6 +131,8 @@ while (queue.length > 0) {
     licenseText: findLicenseTextOnDisk(key)
   })
   for (const dep of Object.keys(entry.dependencies ?? {})) {
+    // type descriptions only (docx lists @types/node as a dependency): no code from them ships
+    if (dep.startsWith('@types/')) continue
     queue.push({ name: dep, fromKey: key })
   }
 }

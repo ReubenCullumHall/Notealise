@@ -3749,7 +3749,7 @@ export default function App(): React.JSX.Element {
   /** Save as… / Print… for a note (print/SaveAs.tsx). The format and look last
    *  chosen open next time, for as long as the app is open. */
   const [saveAs, setSaveAs] = useState<{ path: string; mode: SaveAsMode; plan?: FolderPlan } | null>(null)
-  const saveChoice = useRef<{ format: 'pdf' | 'html'; look: PrintMode; paper: PaperChoice }>({
+  const saveChoice = useRef<{ format: 'pdf' | 'html' | 'docx'; look: PrintMode; paper: PaperChoice }>({
     format: 'pdf',
     look: 'plain',
     // A4 or Letter starts as the computer's region; the ticks start off, so a page

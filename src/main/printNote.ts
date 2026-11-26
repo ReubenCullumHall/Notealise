@@ -14,6 +14,7 @@ import {
   type PrintNoteResult,
   type PrintPreviewResult
 } from '../shared/printNote'
+import { saveDocx } from './docxNote'
 import { listInstalledFonts } from './fonts'
 import { holdPrintPreview } from './mediaProtocol'
 
@@ -68,6 +69,13 @@ async function fontCss(req: PrintNoteRequest, pageUrl: string): Promise<string> 
   return out.join('\n')
 }
 
+/** The computer's own save box, for each format. */
+const SAVE_BOX = {
+  pdf: { title: 'Save as PDF', name: 'PDF', extensions: ['pdf'] },
+  html: { title: 'Save as a web page', name: 'Web page', extensions: ['html', 'htm'] },
+  docx: { title: 'Save as a Word document', name: 'Word document', extensions: ['docx'] }
+} as const
+
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -81,7 +89,7 @@ export async function printNote(
 ): Promise<PrintNoteResult> {
   if (
     !req ||
-    (req.action !== 'pdf' && req.action !== 'html' && req.action !== 'print') ||
+    (req.action !== 'pdf' && req.action !== 'html' && req.action !== 'docx' && req.action !== 'print') ||
     typeof req.html !== 'string' ||
     typeof req.css !== 'string' ||
     typeof req.title !== 'string' ||
@@ -98,11 +106,11 @@ export async function printNote(
   // Ask where to save BEFORE doing any work, so Cancel is instant.
   let savePath = ''
   if (!preview && req.action !== 'print') {
-    const ext = req.action === 'pdf' ? 'pdf' : 'html'
+    const box = SAVE_BOX[req.action]
     const res = await dialog.showSaveDialog(parent, {
-      title: req.action === 'pdf' ? 'Save as PDF' : 'Save as a web page',
-      defaultPath: path.join(app.getPath('documents'), `${sanitizeFilename(title).name}.${ext}`),
-      filters: [req.action === 'pdf' ? { name: 'PDF', extensions: ['pdf'] } : { name: 'Web page', extensions: ['html', 'htm'] }]
+      title: box.title,
+      defaultPath: path.join(app.getPath('documents'), `${sanitizeFilename(title).name}.${box.extensions[0]}`),
+      filters: [{ name: box.name, extensions: [...box.extensions] }]
     })
     if (res.canceled || !res.filePath) return { ok: 'cancelled' }
     savePath = res.filePath
@@ -120,6 +128,16 @@ export async function printNote(
   if (!preview && req.action === 'html') {
     try {
       await fs.writeFile(savePath, doc, 'utf8')
+      return { ok: 'saved', path: savePath }
+    } catch (e) {
+      return { ok: 'failed', reason: e instanceof Error ? e.message : String(e) }
+    }
+  }
+
+  // A Word file is read from this same sealed page (main/docxNote.ts).
+  if (!preview && req.action === 'docx') {
+    try {
+      await saveDocx(doc, title, !!req.letter, savePath)
       return { ok: 'saved', path: savePath }
     } catch (e) {
       return { ok: 'failed', reason: e instanceof Error ? e.message : String(e) }

@@ -21,9 +21,9 @@ export interface PrintFontFace {
 }
 
 export interface PrintNoteRequest {
-  /** 'pdf' / 'html' ask where to save and write the file; 'print' opens the
+  /** 'pdf' / 'html' / 'docx' ask where to save and write the file; 'print' opens the
    *  system's print dialog. */
-  action: 'pdf' | 'html' | 'print'
+  action: 'pdf' | 'html' | 'docx' | 'print'
   /** The note's name — the suggested file name and the print job's title. */
   title: string
   /** The sanitised body (pictures already inlined as data: URLs). The HTML file
