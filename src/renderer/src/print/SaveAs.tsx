@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon, type IconName } from '../icons'
 import type { InstalledFont } from '../../../shared/fonts'
 import { prepareNote, previewDoc, readLook, saveNote, usesLetter, type PreparedNote, type PrintMode, type SaveFormat } from './page'
+import { LARGE_FILE_BYTES, packRecordings, sizeWords, webBodyOf, type WebBody } from './voicePack'
 
 // Save as… / Print… for a note (Reuben, 2026-11-03: "a notealise menu to choose
 // what and how you want to save it, and what format ... make it a really nice
@@ -109,9 +110,24 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
   const sheetPx = shown === 'html' ? SHEET_PX.web : usesLetter() ? SHEET_PX.letter : SHEET_PX.a4
   const pad = shown === 'html' ? 0 : 24
   const scale = box.w ? Math.min(1, (box.w - pad * 2) / sheetPx) : 0.5
+  // A web page plays its voice notes (print/voicePack.ts): the players are added
+  // once, when the window first shows the web page. A folder stays labels.
+  const [web, setWeb] = useState<WebBody | null>(null)
+  const webFor = shown === 'html' && note && !note.folder ? note : null
+  useEffect(() => {
+    if (!webFor || web) return
+    let live = true
+    webBodyOf(webFor.body)
+      .then((w) => live && setWeb(w))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [webFor, web])
+  const shownNote = useMemo(() => (note && webFor && web ? { ...note, body: web.html } : note), [note, webFor, web])
   const srcDoc = useMemo(
-    () => (note ? previewDoc(note, looks[look], shown, installed) : ''),
-    [note, looks, look, shown, installed]
+    () => (shownNote ? previewDoc(shownNote, looks[look], shown, installed) : ''),
+    [shownNote, looks, look, shown, installed]
   )
 
   const boxRef = useRef<HTMLDivElement>(null)
@@ -143,7 +159,9 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
     setFailed(null)
     onChoose(format, look)
     try {
-      const res = await saveNote(note, looks[look], shown)
+      // A web page's recordings are read and packed in only now, as it is saved.
+      const saved = webFor && web ? { ...note, body: await packRecordings(web.html) } : note
+      const res = await saveNote(saved, looks[look], shown)
       if (res.ok === 'saved') onDone({ saved: res.path })
       else if (res.ok === 'printed') onDone({ printed: true })
       else if (res.ok === 'failed') {
@@ -263,13 +281,21 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
                   ` ${note.folder.unread.join(', ')} couldn't be read, so ${note.folder.unread.length === 1 ? 'it is' : 'they are'} left out.`}
               </p>
             )}
-            {note?.hasStandIns && (
-              <p className="saveas-aside">Voice notes and videos can't go on a page, so each one shows as a label with its name.</p>
-            )}
+            {webFor
+              ? web?.hasStandIns && (
+                  <p className="saveas-aside">Videos can't go in a web page, so each one shows as a label with its name.</p>
+                )
+              : note?.hasStandIns && (
+                  <p className="saveas-aside">Voice notes and videos can't go on a page, so each one shows as a label with its name.</p>
+                )}
           </div>
 
           <footer className="saveas-foot">
             {failed && <p className="saveas-failed">{failed}</p>}
+            {/* Beside Save, not among the side notes, where a long page of choices hides it. */}
+            {webFor && web && web.bytes > LARGE_FILE_BYTES && (
+              <p className="saveas-aside mb-2">This file will be {sizeWords(web.bytes)}, which may be too big to email.</p>
+            )}
             <div className="flex justify-end gap-2">
               <button onClick={close}>Cancel</button>
               <button className="primary" disabled={!note || busy} onClick={() => void go()}>

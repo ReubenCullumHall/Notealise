@@ -46,9 +46,12 @@ export type PrintNoteResult =
   | { ok: 'cancelled' }
   | { ok: 'failed'; reason: string }
 
-/** The page the print window shows. Built in main, from the pieces above. */
+/** The page the print window shows. Built in main, from the pieces above.
+ *  `media-src data:` is for a saved web page's voice notes, whose recordings are
+ *  packed in as data (renderer print/voicePack.ts, 2026-11-26): the browser's own
+ *  player plays them, and the page still runs and fetches nothing. */
 export const PRINT_CSP =
-  "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"
+  "default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; font-src data:"
 
 /** Don't let a runaway note (hundreds of full-size photos) build a page the
  *  hidden window cannot hold. 150 MB of text and inlined pictures is far past

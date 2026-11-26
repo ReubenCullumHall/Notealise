@@ -87,6 +87,35 @@ inside
 </details>
 ''')
 open(vault + '/Optics.md', 'w').write('# Optics\n\nLenses bend light.\n')
+# Voice notes (2026-11-26): a real recording (ffmpeg, if it is on the machine — a web page must
+# PLAY it), one transcribed with the app's own writer output (shared/transcript.ts
+# transcriptBlock), one not, and a video beside them.
+import shutil, subprocess
+rec = vault + '/Physics/Voice note 2026-11-20 09.15.m4a'
+if shutil.which('ffmpeg'):
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=20',
+                    '-ac', '1', '-c:a', 'aac', '-b:a', '64k', rec], check=True)
+else:
+    open(rec, 'wb').write(b'x')
+open(vault + '/Physics/Lecture.md', 'w').write('''# Lecture
+
+Before the recording.
+
+<audio controls src="Voice%20note%202026-11-20%2009.15.m4a"></audio>
+<details data-transcript="Voice%20note%202026-11-20%2009.15.m4a"><summary>Transcript</summary>
+
+So the first thing about waves is that they carry energy, not matter.
+
+Second point: the speed is frequency times wavelength — v = f λ, and that costs \\$5 to learn.
+
+</details>
+
+Between the two.
+
+<audio controls src="Voice%20note%202026-10-13%2014.32.m4a"></audio>
+
+After, with a <video src="clip.mp4"></video>.
+''')
 open(vault + '/.mdnotes/settings.json', 'w').write('{"playStartupAnimation": false}')
 open(ud + '/config.json', 'w').write(json.dumps({'vaultPath': vault, 'hasOnboarded': True}))
 print('seeded', vault)

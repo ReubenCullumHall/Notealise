@@ -32,6 +32,11 @@ tools/app-check/quiet.cjs>"` — a path with spaces breaks NODE_OPTIONS, so copy
 links that jump inside the PDF (named destinations) and the web page, Rome and a missing note left as words, the
 PDF and the other-file line, no window for an empty folder.
 
+**Voice notes (2026-11-26):** `OUT=<pdfs> S=<shots> PORT=<port> CHROME=<Chrome for Testing> NOTES=Lecture,Long node voice.js`
+— Web page preview players play, the side notes, Save, then the saved page's players play in a fresh Chrome. `Long` needs
+an hour-long recording added by hand (`Physics/Hour lecture.m4a` + a note pointing at it) to show the size warning.
+Set `OUT` before `S` on the command line: zsh reads `S=$S/x OUT=$S/y` left to right.
+
 ## What was seen (Mac, 2026-11-03)
 Frontmatter, block tag, `[[links]]` as words, colour marks, maths + price-as-text, ticks and a nested
 bullet, table, toggle (printed open), 2400px picture shrunk and inline, voice note / video / remote

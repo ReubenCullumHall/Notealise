@@ -142,7 +142,12 @@ export async function buildBody(text: string, notePath: string, jump?: Jumps): P
 
   root.querySelectorAll('audio, video').forEach((el) => {
     const src = el.getAttribute('src') ?? el.querySelector('source')?.getAttribute('src') ?? ''
-    el.replaceWith(standIn(el.tagName === 'AUDIO' ? 'audio' : 'video', src))
+    const label = standIn(el.tagName === 'AUDIO' ? 'audio' : 'video', src)
+    // A voice note's label carries its recording, so a web page can put a player under it
+    // (print/voicePack.ts webBodyOf, which takes the mark off again). Paper ignores it.
+    const rel = el.tagName === 'AUDIO' ? resolveVaultPath(src, notePath) : null
+    if (rel) label.setAttribute('data-voice', rel)
+    el.replaceWith(label)
   })
 
   // A ticked box drawn by the page itself: a real (disabled) checkbox prints as a
@@ -479,6 +484,7 @@ details{margin:0 0 .9em}
 summary{font-weight:600;margin-bottom:.4em}
 details>:not(summary){margin-left:1.2em}
 .media-note{display:inline-block;border:1px solid ${t.rule};padding:.1em .6em;color:${t.muted};font-size:.9em}
+.voice-note{display:block}.voice-note audio{display:block;width:100%;max-width:26rem;margin-top:.4em}
 .math-box{margin:.8em 0;text-align:center;break-inside:avoid}
 math{font-size:1.1em}
 mark{background-color:#fff3a3;color:inherit;padding:0 .08em}

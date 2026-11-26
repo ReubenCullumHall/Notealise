@@ -1,7 +1,9 @@
 const { chromium } = require(process.env.HOME + '/.local/webtools/node_modules/playwright')
 const S = process.env.S
 ;(async () => {
-  const b = await chromium.connectOverCDP('http://127.0.0.1:9333'); const page = b.contexts()[0].pages()[0]
+  const b = await chromium.connectOverCDP('http://127.0.0.1:' + (process.env.PORT || 9333)); let page
+  for (let i = 0; i < 60 && !(page = b.contexts()[0]?.pages()[0]); i++) await new Promise((r) => setTimeout(r, 500)) // the window may still be opening
+  await page.waitForSelector('.tree-row', { timeout: 30000 })
   await page.waitForTimeout(1000)
   if (process.env.DARK) { await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(600) }
   // What a dark space with a gold accent in tint mode writes inline on <html> (settings/model.ts applyAccent)
