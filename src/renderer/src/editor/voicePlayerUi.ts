@@ -960,7 +960,7 @@ export class VoiceBlock {
     line.replaceChildren()
     line.dataset.mode = job ? 'busy' : ''
     if (job) {
-      const { percent, etaMs, waiting } = job.progress
+      const { percent, etaMs, waiting, preparing } = job.progress
       const bar = el('span', 'cm-voice-txbar')
       const fill = el('span', 'cm-voice-txfill')
       fill.style.width = `${Math.max(2, percent)}%`
@@ -968,7 +968,9 @@ export class VoiceBlock {
       const words =
         waiting > 0
           ? 'Waiting for another voice note to finish'
-          : etaMs !== null && etaMs > SLOW_MS
+          : preparing
+            ? `Getting Transcribe ready — a one-time 57 MB download · ${percent}%`
+            : etaMs !== null && etaMs > SLOW_MS
             ? `This will take a long time on this computer — about ${Math.ceil(etaMs / 60000)} min · ${percent}%`
             : `Transcribing · ${percent}%`
       const cancel = el('button', 'cm-voice-tx-link', 'Cancel') as HTMLButtonElement

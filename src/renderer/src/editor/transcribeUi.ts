@@ -78,6 +78,10 @@ function failure(r: Exclude<TranscribeOutcome, { ok: true }>, title: string): st
       return `${title} is over two hours long — too long to transcribe.`
     case 'unavailable':
       return 'Transcribe isn’t part of this copy of the app.'
+    case 'offline':
+      return 'Transcribe needs the internet once, to download what it uses (57 MB). Check you’re online and try again.'
+    case 'no-space':
+      return 'There isn’t room on this computer for Transcribe’s one-time 57 MB download.'
     default:
       return `Transcribing ${title} didn’t finish. Try again.`
   }

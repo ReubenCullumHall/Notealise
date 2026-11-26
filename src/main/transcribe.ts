@@ -15,8 +15,9 @@
 //      paragraphs of plain text (transcribeModel.ts), never written anywhere by main —
 //      the renderer puts them in the note as one undo step.
 //
-// Nothing leaves the computer: the program and the Base file ship inside the app
-// (electron-builder.yml extraResources), and nothing here opens a network connection.
+// Nothing leaves the computer: the program ships inside the app (electron-builder.yml
+// extraResources). The Base file is downloaded once, the first time someone transcribes
+// (transcribeBase.ts — a plain fetch of a public file; nothing of the recording is sent).
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -26,6 +27,7 @@ import path from 'node:path'
 import { app, type WebContents } from 'electron'
 import { CH } from '../shared/channels'
 import { accuratePath, accurateReady } from './transcribeAccurate'
+import { baseFile, downloadBase, downloadedBasePath } from './transcribeBase'
 import { recordingStamp, writeWordTimes, type RecordingStamp } from './vault'
 import type { TranscribeProgress, TranscribeResult } from '../shared/types'
 import {
@@ -66,6 +68,8 @@ interface Job {
   /** the voice note's file (vault path) and its size/time when Transcribe started — for keeping word times */
   recording: { path: string; stamp: RecordingStamp } | null
   child: ChildProcess | null
+  /** the Base file's first download, while it runs (Cancel stops it) */
+  download: AbortController | null
   cancelled: boolean
   resolve: ((r: TranscribeResult) => void) | null
 }
@@ -89,9 +93,11 @@ function files(): { exe: string; finder: string; model: string; vad: string } {
 }
 
 /** Is Transcribe possible in this copy of the app? (False in a test copy whose
- *  build-whisper/ was never made, or a package that left the program out.) */
+ *  build-whisper/ was never made, or a package that left the program out.) The Base
+ *  file isn't asked about: it is downloaded at the first Transcribe (transcribeBase.ts). */
 export async function transcribeAvailable(): Promise<boolean> {
-  const all = Object.values(files())
+  const { exe, finder, vad } = files()
+  const all = [exe, finder, vad]
   const found = await Promise.all(all.map((f) => fs.stat(f).catch(() => null)))
   return found.every((st) => !!st?.isFile())
 }
@@ -106,7 +112,7 @@ export async function transcribeBegin(sender: WebContents, recording?: unknown):
   const wav = path.join(dir, 'input.wav')
   const out = createWriteStream(wav, { flags: 'wx' })
   out.write(wavHeader(0)) // the real length is written in at run time
-  const job: Job = { id, sender, dir, wav, out, samples: 0, state: 'filling', child: null, cancelled: false, resolve: null, recording: rec }
+  const job: Job = { id, sender, dir, wav, out, samples: 0, state: 'filling', child: null, download: null, cancelled: false, resolve: null, recording: rec }
   jobs.set(id, job)
   // The window going away takes its jobs with it.
   sender.once('destroyed', () => void cancel(job))
@@ -178,6 +184,8 @@ async function cancel(job: Job): Promise<void> {
     await finish(job, { ok: false, reason: 'cancelled' })
   } else if (job.child) {
     job.child.kill() // its 'close' finishes the job
+  } else if (job.download) {
+    job.download.abort() // run() sees it and finishes the job
   }
 }
 
@@ -259,7 +267,20 @@ const DETECT_SHARE = 15
 
 async function run(job: Job): Promise<void> {
   job.state = 'running'
-  const { exe, finder, model, vad } = files()
+  const { exe, finder, vad } = files()
+  // The Base file: beside the program in an older package or a test copy, else downloaded
+  // once into userData (transcribeBase.ts). Jobs run one at a time, so only one downloads.
+  let model = await baseFile(files().model)
+  if (!model) {
+    job.download = new AbortController()
+    send(job, { percent: 0, etaMs: null, waiting: 0, preparing: true })
+    const got = await downloadBase(downloadedBasePath(), job.download.signal, (p) =>
+      send(job, { percent: p, etaMs: null, waiting: 0, preparing: true })
+    )
+    job.download = null
+    if (!got.ok) return void (await finish(job, { ok: false, reason: job.cancelled ? 'cancelled' : got.reason }))
+    model = downloadedBasePath()
+  }
   // "More accurate transcription": Turbo does the transcribing when it has been downloaded;
   // the language checks stay on Base (right every time in testing, and much quicker).
   const accurate = await accurateReady()

@@ -64,7 +64,7 @@ export function transcribeRecording(rel: string, onProgress: (p: Omit<Transcribe
     const id = await window.api.transcribeBegin(rel)
     job = id
     const off = window.api.onTranscribeProgress((p) => {
-      if (p.job === id) onProgress({ percent: p.percent, etaMs: p.etaMs, waiting: p.waiting })
+      if (p.job === id) onProgress({ percent: p.percent, etaMs: p.etaMs, waiting: p.waiting, preparing: p.preparing })
     })
     try {
       for (let at = 0; at < audio.length; at += PIECE_SECONDS * RATE) {

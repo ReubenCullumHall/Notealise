@@ -115,6 +115,8 @@ export interface TranscribeProgress {
   percent: number
   etaMs: number | null
   waiting: number
+  /** true while the Base file's one-time download runs (percent is the download's) */
+  preparing?: boolean
 }
 
 /** One word and when it was said, in ms from the recording's start. */
@@ -151,7 +153,7 @@ export type TranscribeResult =
       /** true when Whisper Turbo did the transcribing ("More accurate transcription") */
       accurate: boolean
     }
-  | { ok: false; reason: 'unavailable' | 'empty' | 'failed' | 'cancelled' }
+  | { ok: false; reason: 'unavailable' | 'empty' | 'failed' | 'cancelled' | 'offline' | 'no-space' }
 
 /** The typed API exposed on `window.api` by the preload bridge. Every path
  *  argument is vault-relative and validated against the vault root in main. */
