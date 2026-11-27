@@ -50,7 +50,7 @@
     "@vitejs/plugin-react": "^5.2.0",
     "autoprefixer": "^10.5.4",
     "docx": "9.16.0",
-    "electron": "^43.2.0",
+    "electron": "^43.8.13",
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
     "oxlint": "^1.71.0",
