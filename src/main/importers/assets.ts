@@ -75,6 +75,21 @@ export function isInsideSource(resolved: string, sourceDir: string): boolean {
   return rel.split(path.sep)[0] !== '..'
 }
 
+/** `isInsideSource`, then the same test again after shortcuts (symlinks) are
+ *  followed, and the target must be a plain file. The text check alone passes
+ *  `pics/a.png` when `pics` is a link to `~/.ssh`. The text check runs FIRST so
+ *  a UNC path is refused before `realpath` would touch the network. */
+export async function realInsideSource(resolved: string, sourceDir: string): Promise<boolean> {
+  if (!isInsideSource(resolved, sourceDir)) return false
+  try {
+    const [real, realDir] = await Promise.all([fs.realpath(resolved), fs.realpath(sourceDir)])
+    if (!isInsideSource(real, realDir)) return false
+    return (await fs.stat(real)).isFile()
+  } catch {
+    return false
+  }
+}
+
 /** Copies a local, relatively-referenced asset (image/file) into the vault
  *  alongside the note that references it, and returns the link to use in its
  *  place (always just the basename, since the asset lands as a sibling of
@@ -87,7 +102,7 @@ export async function copyLocalAsset(
   const resolvedSource = path.resolve(sourceDir, target)
   // Refused before the read, not after: `fs.readFile` on a UNC path is itself
   // the network request, so checking the bytes afterwards would be too late.
-  if (!isInsideSource(resolvedSource, sourceDir)) return null
+  if (!(await realInsideSource(resolvedSource, sourceDir))) return null
   try {
     const data = await fs.readFile(resolvedSource)
     const name = freeName(vaultNoteDir, path.basename(target), resolvedSource)

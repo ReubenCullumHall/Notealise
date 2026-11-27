@@ -7,6 +7,9 @@ import { buildImportReport } from '../report'
 import { createImportSpace } from '../space'
 import { duplicateWarning } from '../duplicates'
 import { createConverter } from '../html/turndown'
+import { unpacksUnder } from '../../docView'
+
+const MAX_UNPACKED = 400 * 1024 * 1024
 
 async function preview(paths: string[]): Promise<ImportPreview> {
   const titles = paths.map((p) => path.basename(p).replace(/\.docx$/i, ''))
@@ -68,6 +71,12 @@ async function run(
 
     let html: string
     try {
+      // A .docx is a zip, and a zip can declare small sizes and unpack to gigabytes — mammoth would hold all of
+      // it before noticing. Counted for real first, and stopped at the limit (docView.ts unpacksUnder).
+      const { default: JSZip } = await import('jszip')
+      if (!(await unpacksUnder(await JSZip.loadAsync(await fs.readFile(filePath)), MAX_UNPACKED))) {
+        throw new Error('This document unpacks to more than 400 MB, so it was left out.')
+      }
       // Images are written to disk AS they're converted and replaced by a plain
       // relative link. mammoth's default is a data: URI, which would inline
       // every picture as base64 into the note — a few photos turn a 2 KB note

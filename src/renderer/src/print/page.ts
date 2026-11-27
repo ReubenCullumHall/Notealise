@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify'
 import { isInlineDataUrl, kindForFilename, resolveVaultPath } from '../../../shared/attachments'
 import { baseName, titleOf } from '../../../shared/links'
 import { COLOR_NAMES } from '../../../shared/palette'
+import { MEDIA_SCHEME } from '../../../shared/mediaUrl'
 import type { InstalledFont } from '../../../shared/fonts'
 import type { PrintFontFace, PrintNoteRequest, PrintNoteResult, PrintPreviewResult } from '../../../shared/printNote'
 import { highlightOnPaper, textOnPaper } from './contrast'
@@ -554,6 +555,15 @@ export function requestFor(note: PreparedNote, look: Look, format: SaveFormat, p
   }
 }
 
+/** The preview frame's own page rules, on top of the window's. The window's `img-src 'self'` admits every
+ *  `file:` address in the packaged app (docs/security.md, "file:"), so a note's raw HTML that survives the
+ *  cleaner as a picture by another route — a `style` background, `<input type=image>`, `<td background>`,
+ *  an SVG `feImage` — would be fetched by the preview, and `//host/x` on a `file://` page is a Windows
+ *  network-share request that hands over the user's sign-in. Every picture the preview really shows is a
+ *  `data:` address (buildBody inlines them); fonts are the app's own files or `data:`; a web page's voice
+ *  players play from the private media address. */
+const PREVIEW_CSP = `default-src 'none'; img-src data:; media-src ${MEDIA_SCHEME}: data:; style-src 'unsafe-inline'; font-src 'self' data:`
+
 /** The preview's page: the same page, drawn in the window itself. Its fonts are
  *  the app's own files (the preview frame shares the app's origin; it runs no
  *  script — SaveAs.tsx's sandbox) plus the installed ones as data. A paper
@@ -570,7 +580,7 @@ export function previewDoc(note: PreparedNote, look: Look, format: SaveFormat, i
     .join('')
   const sheet = format === 'html' ? '' : 'body{max-width:none;margin:0;padding:18mm 17mm}'
   return (
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${faces}${extra}\n` +
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><style>${faces}${extra}\n` +
     `${printCss(look.theme, usesLetter())}\n${sheet}html{overflow-x:hidden}::-webkit-scrollbar{display:none}</style></head><body>${note.body}</body></html>`
   )
 }

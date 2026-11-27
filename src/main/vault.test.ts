@@ -25,11 +25,14 @@ import {
   notesMentioning,
   purgeRecoveryItem,
   readNote,
+  renameEntry,
   renameWithRetry,
+  scanLinks,
   setVaultRoot,
   setWatcherRelease,
   trashEntry,
   wasRecentlyWritten,
+  writeAsset,
   changedByAnotherProgram,
   writeNote
 } from './vault'
@@ -449,5 +452,38 @@ describe('renameWithRetry and the folder watcher', () => {
     } finally {
       await fs.rm(dir, { recursive: true, force: true })
     }
+  })
+})
+
+// Security test, 2026-11-27: the window can no longer bin, move or rename the app's own folder, and the link
+// scanner reads a note only after following its shortcuts.
+describe('the app folder and shortcuts (security test 2026-11-27)', () => {
+  it('refuses to bin, move or rename anything in .mdnotes', async () => {
+    await fs.mkdir(path.join(root, '.mdnotes', 'versions'), { recursive: true })
+    await fs.mkdir(path.join(root, 'Folder'))
+    await expect(trashEntry('.mdnotes/versions')).rejects.toThrow(/belongs to the app/)
+    await expect(moveEntryInto('.mdnotes/versions', 'Folder')).rejects.toThrow(/belongs to the app/)
+    await expect(renameEntry('.mdnotes/versions', 'gone')).rejects.toThrow(/belongs to the app/)
+    await expect(renameEntry('Folder', '.mdnotes/Folder')).rejects.toThrow(/belongs to the app/)
+    expect(await exists(path.join(root, '.mdnotes', 'versions'))).toBe(true)
+    // An ordinary folder still goes to the bin.
+    await expect(trashEntry('Folder')).resolves.toMatchObject({ type: 'dir' })
+  })
+
+  // Windows only: 'a:b.png' there writes a hidden stream inside a file called 'a', not a picture.
+  it.runIf(process.platform === 'win32')('refuses a colon in a picture name on Windows', async () => {
+    await expect(writeAsset('pics/a:b.png', Buffer.from('x'))).rejects.toThrow(/colon/)
+    expect(await exists(path.join(root, 'pics', 'a'))).toBe(false)
+    await expect(writeAsset('pics/ab.png', Buffer.from('x'))).resolves.toBeUndefined()
+  })
+
+  it('scanLinks skips a note that is a shortcut to a file outside the vault', async (ctx) => {
+    if (!CAN_SYMLINK) ctx.skip(NO_SYMLINK_REASON)
+    await fs.writeFile(path.join(outside, 'secret.md'), '# Private heading\n[[Bank details]]', 'utf8')
+    symlinkSync(path.join(outside, 'secret.md'), path.join(root, 'link.md'))
+    await writeNote('real.md', '# Mine\n[[Other]]')
+    const rows = await scanLinks(['link.md', 'real.md', '../escape.md'])
+    expect(rows.map((r) => r.path)).toEqual(['real.md'])
+    expect(rows[0].headings?.length).toBe(1)
   })
 })

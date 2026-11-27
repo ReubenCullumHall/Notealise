@@ -499,7 +499,14 @@ export async function scanLinks(paths?: string[]): Promise<LinkRow[]> {
   const root = requireVault()
   let files: string[]
   if (paths) {
-    files = paths.filter((p) => p.toLowerCase().endsWith('.md')).map((p) => resolveInVault(p))
+    // resolveReal, not the lexical check alone: a note that is a shortcut to a file outside the vault must not
+    // be read and its headings and links handed to the window (security test, 2026-11-27). One that fails is left out.
+    files = []
+    for (const p of paths) {
+      if (typeof p !== 'string' || !p.toLowerCase().endsWith('.md')) continue
+      // Checked through the links, but kept under the name it was asked by, so each row's path is unchanged.
+      if (await resolveReal(p).then(() => true, () => false)) files.push(resolveInVault(p))
+    }
   } else {
     files = []
     await listMarkdown(root, files)
@@ -604,6 +611,12 @@ export async function writeTextDoc(relPath: string, content: string): Promise<vo
 /** Atomic binary write: temp file + fsync + rename, same shape as writeNote but
  *  no EOL handling (binary data). Used by importers for images/attachments. */
 export async function writeAsset(relPath: string, data: Buffer): Promise<void> {
+  // On Windows `a:b.png` is not a file called that: it writes a hidden stream inside a file called `a`.
+  // An imported picture keeps its own name (its note links to it), so such a name is refused — the
+  // import reports "Could not copy" — rather than renamed (security test, 2026-11-27).
+  if (process.platform === 'win32' && /:/.test(path.basename(String(relPath)))) {
+    throw new Error('That name has a colon in it, which Windows cannot use in a file name')
+  }
   const abs = await resolveReal(relPath)
   if (isVaultRoot(abs)) throw new Error('Cannot write the vault root')
   assertNotConfig(abs)
@@ -895,6 +908,9 @@ export async function renameEntry(fromPath: string, toPath: string): Promise<str
   const { name: safe } = sanitizeFilename(path.basename(toRaw))
   const toAbs = path.join(dir, safe)
   assertInVault(toAbs)
+  // The app's own folder (bin, Recovery, earlier versions) is never renamed or moved by a request from the window.
+  assertNotConfig(fromAbs)
+  assertNotConfig(toAbs)
   assertPathLength(toAbs)
 
   const caseOnly = key(fromAbs) === key(toAbs) && fromAbs !== toAbs
@@ -941,6 +957,7 @@ export async function moveEntryInto(fromPath: string, toDir: string): Promise<st
   if (typeof fromPath !== 'string' || typeof toDir !== 'string') throw new Error('Bad path')
   const fromAbs = await resolveReal(fromPath)
   if (isVaultRoot(fromAbs)) throw new Error('Cannot move the vault root')
+  assertNotConfig(fromAbs)
   const stat = await fs.stat(fromAbs)
   // Resolved BEFORE anything is made, so a link on the way can't have the
   // mkdir create folders outside the vault; then made, then resolved again.
@@ -1028,6 +1045,8 @@ export async function trashEntry(
 ): Promise<{ id: string; type: 'dir' | 'file'; name: string }> {
   const abs = await resolveReal(relPath)
   if (isVaultRoot(abs)) throw new Error('Cannot delete the vault root')
+  // Binning the app's own folder would quietly take away Recovery and earlier versions.
+  assertNotConfig(abs)
   const stat = await fs.stat(abs)
   const id = randomBytes(6).toString('hex')
   // Returned as well as used, so the bin record is keyed on the name the file
@@ -1117,6 +1136,7 @@ export async function purgeTrashItem(id: string, name: string): Promise<boolean>
 export async function trashEntryToOS(relPath: string): Promise<void> {
   const abs = await resolveReal(relPath)
   if (isVaultRoot(abs)) throw new Error('Cannot delete the vault root')
+  assertNotConfig(abs)
   markWrite(abs)
   const { shell } = await import('electron')
   await shell.trashItem(abs)

@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import JSZip from 'jszip'
 import { listTree, setVaultRoot, writeTextDoc } from './vault'
-import { csvShape, csvSheet, readDocument, readDocumentResult, xmlText } from './docView'
+import { csvShape, csvSheet, readDocument, readDocumentResult, unpacksUnder, xmlText } from './docView'
 import { csvText, docViewOf } from '../shared/docs'
 import type { TreeNode } from '../shared/types'
 
@@ -253,5 +253,31 @@ describe('small pieces', () => {
       ['a', 'b'],
       ['x"y', 'z']
     ])
+  })
+})
+
+// Security test, 2026-11-27: a zip's declared sizes can lie, and jszip unpacked a lying entry whole before refusing
+// it (a 1 MB .xlsx took 1.3 GB). The size is now counted as it unpacks and stopped at the limit.
+describe('unpacksUnder (security test 2026-11-27)', () => {
+  const lying = async (bytes: number): Promise<Buffer> => {
+    const z = new JSZip()
+    z.file('xl/worksheets/sheet1.xml', Buffer.alloc(bytes, 0x41))
+    const buf = Buffer.from(await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }))
+    // Claim 100 bytes in the entry's own header and in the zip's list of entries.
+    buf.writeUInt32LE(100, 22)
+    buf.writeUInt32LE(100, buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 24)
+    return buf
+  }
+
+  it('stops a zip that claims to be small and is not', async () => {
+    const zip = await JSZip.loadAsync(await lying(20 * 1024 * 1024))
+    expect(await unpacksUnder(zip, 5 * 1024 * 1024)).toBe(false)
+  })
+
+  it('passes an honest file under the limit', async () => {
+    const z = new JSZip()
+    z.file('word/document.xml', '<w:document/>')
+    z.folder('word/media')
+    expect(await unpacksUnder(await JSZip.loadAsync(await z.generateAsync({ type: 'nodebuffer' })), 1024)).toBe(true)
   })
 })

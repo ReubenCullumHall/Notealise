@@ -77,7 +77,7 @@ export async function readDocument(relPath: string): Promise<DocContent> {
     // zip that lies about it is caught by the inflate stopping at the real end.
     unpacked += (f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0
   })
-  if (unpacked > MAX_UNPACKED) throw new DocTooBig()
+  if (unpacked > MAX_UNPACKED || !(await unpacksUnder(zip, MAX_UNPACKED))) throw new DocTooBig()
   if (view === 'word') return { kind: 'word', html: await wordHtml(bytes) }
   return { kind: 'sheet', sheets: await xlsxSheets(zip), editable: false }
 }
@@ -163,6 +163,35 @@ function capCols(sheet: SheetData): SheetData {
     return r.slice(0, SHEET_MAX_COLS)
   })
   return { ...sheet, rows, cut }
+}
+
+/** Whether a zip really unpacks to at most `max` bytes, counted as it unpacks and stopped the moment it
+ *  passes — never held whole. The sizes a zip declares can lie: jszip refuses a lying entry only AFTER
+ *  unpacking all of it into memory, so a 1 MB file declaring 100 bytes took 1.3 GB before failing, and one
+ *  under the 100 MB file limit could ask for ~100 GB and take the app down (security test, 2026-11-27).
+ *  A broken entry counts as passing here; reading it afterwards reports it. */
+export async function unpacksUnder(
+  zip: { files: Record<string, { dir: boolean; nodeStream(type: 'nodebuffer'): NodeJS.ReadableStream }> },
+  max: number
+): Promise<boolean> {
+  let total = 0
+  for (const f of Object.values(zip.files)) {
+    if (f.dir) continue
+    const ok = await new Promise<boolean>((resolve) => {
+      const s = f.nodeStream('nodebuffer')
+      s.on('data', (c: Buffer) => {
+        total += c.length
+        if (total <= max) return
+        s.pause()
+        s.removeAllListeners('data')
+        resolve(false)
+      })
+      s.on('end', () => resolve(true))
+      s.on('error', () => resolve(true))
+    })
+    if (!ok) return false
+  }
+  return true
 }
 
 // --- Word ----------------------------------------------------------------------------

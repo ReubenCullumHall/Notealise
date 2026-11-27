@@ -73,8 +73,21 @@ export function ownFontUrl(url: string, pageUrl: string): boolean {
   if (!FONT_EXT.test(url.split(/[?#]/)[0])) return false
   const page = pageUrl.split(/[?#]/)[0]
   const base = page.slice(0, page.lastIndexOf('/') + 1)
-  // `..` could climb out of the folder while still starting with it.
-  return !!base && url.startsWith(base) && !/(^|\/|%2f)\.\.(\/|%2f|$)/i.test(url.slice(base.length))
+  // Compared as the address reader will see it: it turns `%2e%2e/`, `.%2e/` and (for file:) `..\` into `..`
+  // and climbs, so a raw-text check alone let `<app folder>/%2e%2e/%2e%2e/…/secret.ttf` out (security test,
+  // 2026-11-27). `..` could also climb out of the folder while still starting with it.
+  let href: string
+  try {
+    href = new URL(url).href
+  } catch {
+    return false
+  }
+  return (
+    !!base &&
+    url.startsWith(base) &&
+    href.startsWith(base) &&
+    !/(^|\/|%2f|\\)(\.|%2e){2}(\/|%2f|\\|$)/i.test(url.slice(base.length))
+  )
 }
 
 /** A family or weight word is written into a stylesheet, so it only ever carries

@@ -24,8 +24,11 @@ export async function collectFiles(picked: string[], exts: string[]): Promise<Fo
     for (const e of entries) {
       if (e.name.startsWith('.') || e.name === '__MACOSX') continue
       const abs = path.join(dir, e.name)
+      // Only real files and folders. A shortcut (symlink) inside a folder someone
+      // sent — `notes.md -> ~/.ssh/id_rsa` survives an unzip on macOS — would
+      // otherwise be read and imported as if it were part of the folder.
       if (e.isDirectory()) await walk(abs, [...rel, e.name])
-      else if (want.has(path.extname(e.name).toLowerCase())) out.push({ abs, rel })
+      else if (e.isFile() && want.has(path.extname(e.name).toLowerCase())) out.push({ abs, rel })
     }
   }
 
