@@ -8,7 +8,10 @@ port 9471 in these scripts. Notes they expect in the scratch vault: `Drag`, `Eve
   (`lineBlockAt(pos).top` vs the drawn top), in each page look. Run with `WAIT=300` too: drift right
   after opening a note is what made the six dots grab the wrong block. 0 misplaced = pass.
 - `drag.py <vault> <seed> <count>` — random real drags of every block kind by its six dots: picked on
-  the press, moved where aimed, nothing lost, no doubled gaps. 100 drags over seeds 1–5.
+  the press, moved, nothing lost, no doubled gaps, and **landed where aimed** (`aimed=` on each line: expected order vs
+  actual — added 2026-11-27; before that the script only checked it moved, and missed tables/formulas landing one block
+  low when dragged down). 100 drags over seeds 1–5; a miss saves a screenshot to `<S>/ui/` and prints the note before/after.
+- `pick.py` check 5 reads the app's own markdown clipboard type: since Copy with formatting (2026-11-26) plain text holds only the words.
 - `pick.py <vault>` — drag-select rings blocks, Cmd-click picks several, copy/delete/undo.
 - `guard.py <vault>` — no cursor on a block's line, Enter above a block, group drag.
 

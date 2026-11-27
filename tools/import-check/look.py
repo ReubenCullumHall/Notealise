@@ -12,9 +12,11 @@ tops = sorted(d.name for d in vault.iterdir() if d.is_dir() and not d.name.start
 (vault / '.mdnotes' / 'settings.json').write_text(json.dumps({'spaces': [{'folder': t} for t in tops], 'activeSpaceFolder': tops[0], 'playStartupAnimation': False}))
 (ud / 'config.json').write_text(json.dumps({'vaultPath': str(vault), 'hasOnboarded': True}))
 env = {k: v for k, v in os.environ.items() if k != 'ELECTRON_RUN_AS_NODE'}
+# Hidden and never taking focus, like every app-check launch (../app-check/quiet.cjs; quoted: the path has spaces).
+env['NODE_OPTIONS'] = (env.get('NODE_OPTIONS', '') + f' --require "{S / "quiet.cjs"}"').strip()
 E = Path.home() / 'notes-app-mac/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron'
 node = str(Path.home() / '.local/opt/node/bin/node')
-proc = subprocess.Popen([str(E), f'--inspect={INSPECT}', str(B / 'out/main/index.js'), f'--user-data-dir={ud}', f'--remote-debugging-port={PORT}'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+proc = subprocess.Popen([str(E), f'--inspect={INSPECT}', str(B / 'out/main/index.js'), f'--user-data-dir={ud}', f'--remote-debugging-port={PORT}', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 try:
     with sync_playwright() as p:
         page = None

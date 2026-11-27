@@ -103,18 +103,19 @@ function shownName(target: string): string {
   return baseName(t).replace(/\.[A-Za-z0-9]{1,5}$/, '')
 }
 
-function placeholder(label: string, target: string): HTMLElement {
+function placeholder(label: string, target: string, given = ''): HTMLElement {
   const el = document.createElement('span')
   el.className = 'media-note'
-  const name = shownName(target)
+  // A voice note's own name (the one shown above its player in the note) beats its file's.
+  const name = given.trim() || shownName(target)
   // The app names a recording "Voice note 2026-10-13 14.32" — don't say it twice.
   el.textContent = name.toLowerCase().startsWith(label.toLowerCase()) ? name : `${label}: ${name}`
   return el
 }
 
 /** What stands in for a thing paper can't play. */
-function standIn(kind: string | null, target: string): HTMLElement {
-  return placeholder(kind === 'audio' ? 'Voice note' : kind === 'video' ? 'Video' : 'Picture', target)
+function standIn(kind: string | null, target: string, given = ''): HTMLElement {
+  return placeholder(kind === 'audio' ? 'Voice note' : kind === 'video' ? 'Video' : 'Picture', target, given)
 }
 
 /** Where a link lands when a whole folder is one file (print/folder.ts): the id of
@@ -144,7 +145,7 @@ export async function buildBody(text: string, notePath: string, jump?: Jumps): P
 
   root.querySelectorAll('audio, video').forEach((el) => {
     const src = el.getAttribute('src') ?? el.querySelector('source')?.getAttribute('src') ?? ''
-    const label = standIn(el.tagName === 'AUDIO' ? 'audio' : 'video', src)
+    const label = standIn(el.tagName === 'AUDIO' ? 'audio' : 'video', src, el.tagName === 'AUDIO' ? (el.getAttribute('data-name') ?? '') : '')
     // A voice note's label carries its recording, so a web page can put a player under it
     // (print/voicePack.ts webBodyOf, which takes the mark off again). Paper ignores it.
     const rel = el.tagName === 'AUDIO' ? resolveVaultPath(src, notePath) : null
@@ -200,7 +201,7 @@ export async function buildBody(text: string, notePath: string, jump?: Jumps): P
       }
       const kind = kindForFilename(rel)
       if (kind !== 'image') {
-        img.replaceWith(standIn(kind, rel))
+        img.replaceWith(standIn(kind, rel, kind === 'audio' ? (img.getAttribute('alt') ?? '') : ''))
         return
       }
       const url = await pictureDataUrl(rel)

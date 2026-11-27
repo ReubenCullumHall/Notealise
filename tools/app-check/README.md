@@ -10,7 +10,8 @@ profile or real notes (`run_copy.py` reads a real vault, works on a copy, and de
     python3 run_<name>.py <port> …  # pick a free port: lsof -nP -iTCP:<port> -sTCP:LISTEN
 
 **Every launch is hidden** (since 2026-11-19): `lab.launch` loads `quiet.cjs` into the scratch app, so its window opens
-off-screen and never takes focus — Reuben works while checks run. `LAB_SHOW=1` shows it; `LAB_SIZE=1280x900` makes the window bigger. Write new checks to open ONE
+off-screen, see-through and click-through, and never takes focus — Reuben works while checks run (2026-11-27: macOS
+pulled the off-screen window back to x=0 in front of his apps, so off-screen alone was not hidden). `LAB_SHOW=1` shows it; `LAB_SIZE=1280x900` makes the window bigger. Write new checks to open ONE
 window and reset between cases inside it; a launch per case flashed a window up every ~10 s.
 
 For a "before", build HEAD somewhere else (`git stash` is not safe in the shared tree — copy

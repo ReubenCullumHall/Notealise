@@ -66,15 +66,23 @@ with sync_playwright() as p:
             pg.wait_for_timeout(750)  # past the glide (dragGhost.ts SLIDE_MS), as a person waits to see
             y2 = top_of(dest) - 2
             pg.mouse.move(g[0], y2, steps=4)
+        ghost_at = pg.evaluate("() => { const g = document.querySelector('.cm-drag-ghost'); if (!g) return null; const r = g.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)] }")
+        dest_box = top_of(dest); dbb = None
+        shot = pg.screenshot()
         pg.mouse.up(); pg.wait_for_timeout(350)
         after = doc(); oa = order(after)
+        exp = [x for x in o if x != k]; exp.insert(exp.index(dest), k)
+        aimed = oa == exp
         ok_picked = BLOCKS[k].split('\n')[0] in picked
         intact = all(after.count(BLOCKS[x]) == 1 for x in BLOCKS) and '\n\n\n' not in after and pg.locator('.cm-voice').count() == 2 and pg.locator('.cm-table').count() == 1 and pg.locator('.cm-math-display').count() == 1
         moved = oa != o
-        line = f'{step}: drag {k} above {dest}: picked-on-press={ok_picked} intact={intact} moved={moved} {" ".join(o)} -> {" ".join(oa)}'
+        line = f'{step}: drag {k} above {dest}: picked-on-press={ok_picked} intact={intact} moved={moved} aimed={aimed} {" ".join(o)} -> {" ".join(oa)}'
         print(line)
         if __import__('os').environ.get('SHOWDOC'): print('    ', repr(after))
-        if not (ok_picked and intact and moved): fails.append(line + f' | drift={drift} grip-beside={gripLine!r} picked={picked[:18]!r}')
+        if not (ok_picked and intact and moved and aimed):
+            fn = f'{S}/ui/drag-s{seed}-step{step}.png'; open(fn, 'wb').write(shot)
+            fails.append(line + f' | expected {" ".join(exp)} | pointer y={round(y2)} ghost(top,bottom)={ghost_at} dest top at release={round(dest_box)} drift={drift} grip-beside={gripLine!r} picked={picked[:18]!r} | shot {fn}')
+            print('    BEFORE', repr(before)); print('    AFTER ', repr(after))
     print('ERRORS:', errors[:5])
     br.close()
 print(f'\n{len(fails)} problem(s)')

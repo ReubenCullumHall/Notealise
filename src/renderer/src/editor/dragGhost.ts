@@ -1,4 +1,4 @@
-import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
+import { Prec, StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { motionOn } from '../tabs/tabStyles'
 
@@ -149,7 +149,10 @@ export const dragGhost = StateField.define<GhostState>({
     return { ghost, source, decorations: build(tr.state, ghost, source) }
   },
   provide: (f) => [
-    EditorView.decorations.from(f, (v) => v.decorations),
+    // Highest, so the closed-up place wins over a table's, formula's or chart's own drawing of the
+    // same lines: those come earlier in extensions.ts and outranked it, so a carried table stayed
+    // drawn where it was and landed one block below the pointer (robot check, 2026-11-27).
+    Prec.highest(EditorView.decorations.from(f, (v) => v.decorations)),
     // The drop (an edit while the gap is open) ends any slide still running: the note now stands
     // where the gap showed it, and a line still easing in its last few px could be redrawn as the
     // dropped block — which then crept 3–4px into place after landing (2026-11-15).

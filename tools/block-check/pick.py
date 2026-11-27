@@ -52,7 +52,8 @@ with sync_playwright() as p:
     check('4b and its ring goes', rings() == [True, False], str(rings()))
     # 5. copy (a copy event with its own clipboard, so the Mac's clipboard is left alone)
     copied = pg.evaluate("""() => { const dt = new DataTransfer(); const e = new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true });
-      document.querySelector('.cm-content').dispatchEvent(e); return dt.getData('text/plain') }""")
+      document.querySelector('.cm-content').dispatchEvent(e); return dt.getData('application/x-notealise-markdown') }""")
+    print('    text/plain was', repr(pg.evaluate("""() => { const dt = new DataTransfer(); document.querySelector('.cm-content').dispatchEvent(new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true })); return dt.getData('text/plain') }""")))
     check('5 copy holds both blocks with a blank line between', copied == '<audio controls src="Lecture%203.m4a" data-name="Untitled 2"></audio>\n\nAnother paragraph at the end.', repr(copied))
     # 6. Backspace removes them; Cmd+Z puts them back
     before = pg.evaluate(f"() => {VIEW}.state.doc.toString()")

@@ -12,7 +12,11 @@ Module.prototype.require = function (id) {
 }
 function quiet({ app }) {
   app.on('browser-window-created', (_e, win) => {
-    win.show = () => win.showInactive()
+    // macOS pulls a window parked at x=-4000 back onto the screen (seen 2026-11-27), so it is also
+    // see-through and lets clicks pass to whatever is under it — never in Reuben's way.
+    win.setOpacity(0)
+    win.setIgnoreMouseEvents(true)
+    win.show = () => { win.setOpacity(0); win.showInactive(); win.setPosition(-4000, 40) }
     win.focus = () => {}
     win.setPosition(-4000, 40)
     // LAB_SIZE=1280x900: a bigger window, so a long sidebar list fits without scrolling.
