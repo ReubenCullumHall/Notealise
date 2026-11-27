@@ -126,6 +126,7 @@ import {
   readVersion,
   keepVersionNow,
   sweepVersions,
+  keepVersionsOfOutsideChange,
   readWordTimes
 } from './vault'
 
@@ -244,6 +245,8 @@ export function activateVault(root: string): void {
   void ensureMdnotes(root).catch((e) => console.error('could not create .mdnotes', e))
   startWatching(root, (change) => {
     sendToWindow(CH.changed, change)
+    // Earlier versions: another program changed these notes (2026-11-27).
+    for (const p of change.paths) void keepVersionsOfOutsideChange(p)
   })
   scheduleVersionSweep()
 }

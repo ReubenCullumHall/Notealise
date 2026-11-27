@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../icons'
 import { formatDate, formatTime, formatTimeSeconds, type DateFormatId } from '../intl'
 import type { NoteVersion } from '../../../shared/noteVersions'
-import { compare, hasWords, putBack, type Piece } from './model'
+import { compare, describeChange, putBack, type Piece } from './model'
 import { VersionView } from './VersionView'
 import type { LinkEnv } from '../editor/linkEnv'
 
@@ -31,6 +31,10 @@ interface Props {
 }
 
 type Removed = Extract<Piece, { kind: 'removed' }>
+
+/** How many rows get their "what changed" line: plenty for any real list, and a
+ *  ceiling for a note kept every minute for a week. */
+const ROW_NOTES_MAX = 150
 
 export function EarlierVersions({
   path,
@@ -157,17 +161,43 @@ export function EarlierVersions({
     return formatDate(ms, dateFormat === 'relative' ? 'full' : dateFormat, timezone) ?? d
   }
 
-  const summary = ((): string => {
-    if (!comparison) return ''
-    if (identical) return 'The same as the note now.'
-    const gone = comparison.pieces.filter((p) => p.kind === 'removed' && hasWords(p)).length
-    const parts: string[] = []
-    if (gone) parts.push(`${gone} ${gone === 1 ? 'piece' : 'pieces'} removed since`)
-    if (comparison.addedLines) {
-      parts.push(`${comparison.addedLines} ${comparison.addedLines === 1 ? 'line' : 'lines'} added since`)
+  const summary = comparison ? describeChange(comparison, identical).summary : ''
+
+  // Under each time in the list, what has changed since it in a few words (Reuben,
+  // 2026-11-27: find the right time without opening each). Worked out a row at a
+  // time, newest first, yielding between rows so the box stays quick on a long
+  // list; again whenever the note changes (a Put back). Copies read here are kept
+  // in `texts`, so choosing a row afterwards reads nothing twice.
+  const [rowNotes, setRowNotes] = useState<Record<string, { short: string; summary: string }>>({})
+  const textsRef = useRef(texts)
+  textsRef.current = texts
+  useEffect(() => {
+    if (!list || now === null) return
+    let live = true
+    setRowNotes({})
+    void (async () => {
+      for (const v of list.slice(0, ROW_NOTES_MAX)) {
+        if (!live) return
+        let t = textsRef.current[v.token]
+        if (t === undefined) {
+          try {
+            t = await window.api.readVersion(path, v.token)
+          } catch {
+            continue // that row just shows its time
+          }
+          if (!live) return
+          const read = t
+          setTexts((m) => (m[v.token] === undefined ? { ...m, [v.token]: read } : m))
+        }
+        const note = describeChange(compare(t, now), t.replace(/\r\n?/g, '\n') === now)
+        setRowNotes((m) => ({ ...m, [v.token]: note }))
+        await new Promise((r) => setTimeout(r, 0))
+      }
+    })()
+    return () => {
+      live = false
     }
-    return parts.length ? parts.join(' · ') + '.' : 'Only small edits since — nothing was removed.'
-  })()
+  }, [list, now, path])
 
   return (
     <div className="confirm-backdrop" onClick={close}>
@@ -222,9 +252,15 @@ export function EarlierVersions({
                         (i === cursor ? 'arch-row-on' : 'hover:bg-surface/70')
                       }
                       style={{ paddingLeft: 'var(--row-pad0)' }}
+                      data-tip={rowNotes[v.token]?.summary}
                       onClick={() => setCursor(i)}
                     >
-                      <span className="tree-title font-medium tabular-nums text-ink-900">{clock(list, i)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="tree-title font-medium tabular-nums text-ink-900">{clock(list, i)}</span>
+                        <span className="tree-sub truncate text-ink-500">
+                          {rowNotes[v.token]?.short ?? '\u00a0'}
+                        </span>
+                      </span>
                     </div>
                   </div>
                 )

@@ -18,6 +18,8 @@ What it checks, in order:
   8. "When you close the note" (the default): closing a tab keeps the note as it closed
   9. Settings → Data → Earlier versions shows the choice and saves another one
  10. "When you close the app": closing a tab keeps nothing; quitting keeps each note typed in
+  + (2026-11-27) each time in the list says what changed since it; a note changed by another
+    program keeps our typing it wrote over at once, and its own text once it settles (30 s)
 It also fails on any error in the window's console.
 """
 import json
@@ -60,6 +62,8 @@ def reset_vault() -> None:
     (VAULT / 'Biology').mkdir(parents=True)
     write(NOTE, ORIGINAL)
     write('Biology/Other.md', '# Other\n\nSomething else.\n')
+    (VAULT / 'Biology/Unit').mkdir()
+    write('Biology/Unit/Never typed.md', '# Never typed\n\nLeft alone.\n')
     (VAULT / '.mdnotes').mkdir()
     (VAULT / '.mdnotes/settings.json').write_text(json.dumps({
         'spaces': [{'folder': 'Biology', 'emoji': '🧬'}], 'activeSpaceFolder': 'Biology'}))
@@ -72,6 +76,10 @@ def reset_vault() -> None:
 
 def launch() -> subprocess.Popen:
     env = {k: v for k, v in os.environ.items() if k != 'ELECTRON_RUN_AS_NODE'}
+    # Off-screen and never taking focus (tools/app-check/quiet.cjs); SHOW=1 to watch it.
+    if not os.environ.get('SHOW'):
+        env['NODE_OPTIONS'] = f'--require "{HERE.parents[0] / "app-check/quiet.cjs"}"'
+
     return subprocess.Popen([str(ELECTRON), str(WORK / 'out/main/index.js'), f'--user-data-dir={WORK / "ud"}',
                              f'--remote-debugging-port={PORT}', f'--inspect={INSPECT}', '--mute-audio'],
                             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -186,6 +194,12 @@ def main() -> None:
                   gone.count() == 1 and PARA in lit and 'Removed since' in gone.first.inner_text(), f'{gone.count()} bars')
             summary = page.locator('.history-summary').inner_text()
             check('the summary says one piece was removed', '1 piece removed since' in summary, summary)
+            # 2026-11-27: under each time, what has changed since it
+            time.sleep(0.6)
+            subs = [t.strip() for t in rows.locator('.tree-sub').all_inner_texts()]
+            check('each time says what changed since it', len(subs) == 2 and all('1 removed' in t for t in subs), str(subs))
+            tip = rows.first.get_attribute('data-tip') or ''
+            check('…and its tip is the summary above the copy', tip == summary.strip(), tip)
             covered = page.evaluate("""() => {
               const b = document.querySelector('.history-gone-bar .mini').getBoundingClientRect()
               const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
@@ -267,6 +281,50 @@ def main() -> None:
             kept = copies_of('Biology/Other.md')
             check('closing its tab keeps the note as it closed', len(kept) == 2 and 'Typed before closing.' in kept[-1],
                   f'{len(kept)} copies')
+
+            # 8b. another program changes a note (2026-11-27), while the app is open
+            # a folder renamed IN the app is not another program (its notes are reported as added)
+            page.locator('aside .tree-title', has_text='Unit').first.click(button='right')
+            time.sleep(0.3)
+            page.get_by_text('Rename', exact=True).first.click()
+            time.sleep(0.3)
+            page.keyboard.press('Control+a' if WIN else 'Meta+a')
+            page.keyboard.type('Unit 2')
+            page.keyboard.press('Enter')
+            time.sleep(1.5)
+            check('the folder is renamed in the app', (VAULT / 'Biology/Unit 2/Never typed.md').exists())
+            cow1 = '# From Cowork\n\nThe first draft.\n'
+            write('Biology/Cowork.md', cow1)
+            time.sleep(2.0)
+            check('a note added by another program keeps no copy at once', copies_of('Biology/Cowork.md') == [])
+            time.sleep(32)
+            check('…and keeps its text once it has settled', copies_of('Biology/Cowork.md') == [cow1],
+                  str(len(copies_of('Biology/Cowork.md'))))
+            check('…while the renamed folder\'s note kept nothing', copies_of('Biology/Unit 2/Never typed.md') == [],
+                  str(len(copies_of('Biology/Unit 2/Never typed.md'))))
+            page.locator('aside .tree-title', has_text='Cowork').first.click()
+            page.wait_for_selector('.cm-host .cm-content')
+            time.sleep(0.8)
+            page.locator('.cm-host .cm-line', has_text='The first draft').click()
+            page.keyboard.press('End')
+            page.keyboard.type(' My own words.')
+            time.sleep(2.5)
+            ours = on_disk('Biology/Cowork.md')
+            check('our typing is saved', 'My own words.' in ours)
+            cow2 = '# From Cowork\n\nRewritten from scratch.\n'
+            write('Biology/Cowork.md', cow2)
+            time.sleep(2.5)
+            kept = copies_of('Biology/Cowork.md')
+            check('another program writing over our typing keeps the typing at once', kept == [cow1, ours], str(len(kept)))
+            shown_now = page.locator('.cm-host .cm-content').inner_text()
+            check('…and the open note shows the other program\'s text', 'Rewritten from scratch.' in shown_now)
+            time.sleep(32)
+            kept = copies_of('Biology/Cowork.md')
+            check('…then keeps the other program\'s text once it settles', kept == [cow1, ours, cow2], str(len(kept)))
+            page.locator('[role="tablist"] [role="tab"]', has_text='Cowork').first.click(button='right')
+            page.locator('.menu .menu-item', has_text='Close Cowork').first.click()
+            time.sleep(1.5)
+            check('closing it keeps nothing twice', len(copies_of('Biology/Cowork.md')) == 3, str(len(copies_of('Biology/Cowork.md'))))
 
             # 9. the setting
             page.locator('button[aria-label="Settings"]').click()

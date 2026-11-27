@@ -557,6 +557,13 @@ export async function writeNote(relPath: string, content: string): Promise<void>
     await fs.unlink(tmp).catch(() => {})
     throw e
   }
+  // Earlier versions: what our save put there, should another program write over it.
+  // A safety net — never a reason for a save that worked to report a failure.
+  try {
+    versions.noteSaved(versionsCtx(), toRel(abs), data)
+  } catch (e) {
+    console.error('could not note a save for earlier versions', e)
+  }
 }
 
 /** Save an edited text or CSV file back where it is (docs/plans/file-tabs.md):
@@ -1301,6 +1308,20 @@ export async function keepVersionNow(relPath: string): Promise<void> {
   assertNotConfig(abs)
   const text = await fs.readFile(abs, 'utf8')
   await versions.keepNow(versionsCtx(), toRel(abs), text)
+}
+
+/** The folder watcher saw another program change or add the note at `relPath`
+ *  (Cowork, Obsidian, the other computer): keep what our saves had put there,
+ *  and the other program's text once it settles. Notes only; a safety net. */
+export async function keepVersionsOfOutsideChange(relPath: string): Promise<void> {
+  if (!vaultRoot || typeof relPath !== 'string' || !/\.md$/i.test(relPath)) return
+  try {
+    const abs = await resolveReal(relPath)
+    assertNotConfig(abs)
+    await versions.keepOutsideChange(versionsCtx(), toRel(abs))
+  } catch (e) {
+    console.error('could not keep an earlier version', e)
+  }
 }
 
 /** Tidy away versions that have aged out. Safe with no vault open. */

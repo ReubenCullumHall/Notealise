@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compare, isSame, putBack, type Piece } from './model'
+import { compare, describeChange, isSame, putBack, type Piece } from './model'
 
 const PARA = 'The Krebs cycle runs in the matrix and makes NADH and FADH2.'
 const removed = (pieces: Piece[]): Extract<Piece, { kind: 'removed' }>[] =>
@@ -69,5 +69,28 @@ describe('compare', () => {
     const c = compare(big.join('\n'), shuffled.join('\n'))
     expect(Date.now() - t).toBeLessThan(3000)
     expect(c.removedLines).toBeGreaterThan(0)
+  })
+})
+
+describe('describeChange — the words under each time (2026-11-27)', () => {
+  it('says what went and what came, the same way above the copy and in the list', () => {
+    const old = ['# Plan', '', 'Keep this.', '', PARA, '', 'And this paragraph goes too.'].join('\n')
+    const now = ['# Plan', '', 'Keep this.', '', 'A new line.'].join('\n')
+    // the two paragraphs sit together, so they are one piece with one Put back
+    expect(describeChange(compare(old, now), false)).toEqual({
+      summary: '1 piece removed since · 1 line added since.',
+      short: '1 removed · 1 added'
+    })
+    expect(describeChange(compare('a\nGone one\nb\nGone two\nc', 'a\nb\nc'), false)).toEqual({
+      summary: '2 pieces removed since.',
+      short: '2 removed'
+    })
+  })
+  it('a lightly edited line is only small edits; word for word is the same as now', () => {
+    expect(describeChange(compare('Mitochondria make ATP.', 'Mitochondria make ATP!'), false).short).toBe('Small edits')
+    expect(describeChange(compare('a', 'a'), true)).toEqual({ summary: 'The same as the note now.', short: 'Same as now' })
+  })
+  it('only lines added', () => {
+    expect(describeChange(compare('a', 'a\nb\nc'), false).short).toBe('2 added')
   })
 })

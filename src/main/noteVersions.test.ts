@@ -9,6 +9,7 @@ import path from 'node:path'
 import {
   createFolder,
   keepVersionNow,
+  keepVersionsOfOutsideChange,
   listVersions,
   moveEntryInto,
   purgeRecoveryItem,
@@ -21,7 +22,7 @@ import {
   trashEntry,
   writeNote
 } from './vault'
-import { resetForTests, setVersionCadence } from './noteVersions'
+import { SAVED_MAX_NOTES, noteSaved, resetForTests, savedHeldForTests, setVersionCadence, settleNowForTests } from './noteVersions'
 import { VERSIONS_DIR } from '../shared/noteVersions'
 import { AWKWARD_NAMES } from '../shared/awkwardNames'
 
@@ -208,6 +209,19 @@ describe('awkward note names', () => {
       expect(await texts(moved)).toEqual([`before ${i}`])
     }
   })
+  it('another program changing a note keeps its copies for every name on the list (2026-11-27)', async () => {
+    setVersionCadence(null)
+    for (const [i, raw] of AWKWARD_NAMES.entries()) {
+      const name = `${raw.trim()} ${i}.md`
+      writeFileSync(path.join(root, name), `start ${i}`)
+      await writeNote(name, `ours ${i}`) // keeps "start"
+      at((i + 1) * 60_000) // clear of the rename quiet time of the note before
+      writeFileSync(path.join(root, name), `theirs ${i}`)
+      await keepVersionsOfOutsideChange(name)
+      await settleNowForTests()
+      expect(await texts(name)).toEqual([`theirs ${i}`, `ours ${i}`, `start ${i}`])
+    }
+  })
 })
 
 describe('reading a version is fenced in', () => {
@@ -223,6 +237,110 @@ describe('reading a version is fenced in', () => {
     await expect(readVersion('A.md', `${id}/../../../B.md`)).rejects.toThrow()
     await expect(readVersion('A.md', `../${a.token}`)).rejects.toThrow()
     await expect(listVersions('.mdnotes/versions')).rejects.toThrow()
+  })
+})
+
+describe('another program changes a note (2026-11-27)', () => {
+  beforeEach(() => setVersionCadence(null)) // "When you close the note", the default
+  const theirs = (rel: string, text: string): Promise<void> => {
+    writeFileSync(path.join(root, rel), text) // Cowork, Obsidian, OneDrive — not through the app
+    return keepVersionsOfOutsideChange(rel)
+  }
+
+  it('keeps our typing it wrote over, and their text once it settles', async () => {
+    writeFileSync(path.join(root, 'Plan.md'), 'start')
+    await writeNote('Plan.md', 'start, then an hour of typing') // first save: keeps "start"
+    await writeNote('Plan.md', 'start, then an hour of typing and more')
+    at(MIN)
+    await theirs('Plan.md', 'rewritten by Cowork')
+    expect(await texts('Plan.md')).toEqual(['start, then an hour of typing and more', 'start'])
+    await settleNowForTests()
+    expect(await texts('Plan.md')).toEqual(['rewritten by Cowork', 'start, then an hour of typing and more', 'start'])
+  })
+
+  it('a program saving every few seconds leaves one copy, of its last text', async () => {
+    writeFileSync(path.join(root, 'O.md'), 'zero')
+    for (let i = 1; i <= 5; i++) {
+      at(i * 2000)
+      await theirs('O.md', `obsidian save ${i}`)
+    }
+    expect(await texts('O.md')).toEqual([])
+    await settleNowForTests()
+    expect(await texts('O.md')).toEqual(['obsidian save 5'])
+    // and a later change over it keeps nothing twice
+    await theirs('O.md', 'obsidian save 5')
+    await settleNowForTests()
+    expect(await texts('O.md')).toEqual(['obsidian save 5'])
+  })
+
+  it('their text is kept when our save writes over it before it settles', async () => {
+    writeFileSync(path.join(root, 'S.md'), 'one')
+    await writeNote('S.md', 'one two') // keeps "one"
+    await theirs('S.md', 'one two — and a line from the PC')
+    await writeNote('S.md', 'one two — and a line from the PC, then typing')
+    // ours it wrote over, then theirs our save wrote over
+    const all = ['one two — and a line from the PC', 'one two', 'one']
+    expect(await texts('S.md')).toEqual(all)
+    await settleNowForTests() // nothing waiting any more
+    expect(await texts('S.md')).toEqual(all)
+  })
+
+  it('our own save reported as a change keeps nothing', async () => {
+    writeFileSync(path.join(root, 'E.md'), 'a')
+    await writeNote('E.md', 'a b') // keeps "a"
+    await keepVersionsOfOutsideChange('E.md')
+    await settleNowForTests()
+    expect(await texts('E.md')).toEqual(['a'])
+  })
+
+  it('follows a rename made in the app', async () => {
+    writeFileSync(path.join(root, 'R.md'), 'r0')
+    await writeNote('R.md', 'r0 typed')
+    await renameEntry('R.md', 'Renamed.md')
+    at(MIN)
+    await theirs('Renamed.md', 'over it')
+    expect(await texts('Renamed.md')).toEqual(['r0 typed', 'r0'])
+  })
+
+  it('a folder moved in the app is not another program: its notes keep nothing new', async () => {
+    await createFolder('', 'Unit')
+    writeFileSync(path.join(root, 'Unit', 'Never typed.md'), 'left alone')
+    await renameEntry('Unit', 'Unit 2')
+    // the watcher reports every note inside the moved folder as added
+    at(2000)
+    await keepVersionsOfOutsideChange('Unit 2/Never typed.md')
+    await settleNowForTests()
+    expect(versionFolders()).toHaveLength(0)
+    // …but a real change there a little later is
+    at(20_000)
+    await theirs('Unit 2/Never typed.md', 'changed by Cowork')
+    await settleNowForTests()
+    expect(await texts('Unit 2/Never typed.md')).toEqual(['changed by Cowork'])
+  })
+
+  it('keeps their text when our save lands before the watcher reports it', async () => {
+    writeFileSync(path.join(root, 'L.md'), 'l0')
+    await writeNote('L.md', 'l0 typed') // keeps "l0"
+    writeFileSync(path.join(root, 'L.md'), 'l0 typed + a line from Obsidian') // not reported yet
+    await writeNote('L.md', 'l0 typed, more typing')
+    expect(await texts('L.md')).toEqual(['l0 typed + a line from Obsidian', 'l0'])
+  })
+
+  it('holds at most a set number of notes\' saved text (an import of hundreds)', () => {
+    const ctx = { root, fold: (x: string): string => x.toLowerCase() }
+    for (let i = 0; i < SAVED_MAX_NOTES + 50; i++) noteSaved(ctx, `Imported/${i}.md`, `note ${i}`)
+    const held = savedHeldForTests()
+    expect(held.notes).toBe(SAVED_MAX_NOTES)
+    expect(held.chars).toBe(Array.from({ length: SAVED_MAX_NOTES }, (_, i) => `note ${i + 50}`.length).reduce((a, b) => a + b, 0))
+  })
+
+  it('ignores what is not a note, a note that has gone, and the app\'s own folder', async () => {
+    writeFileSync(path.join(root, 'x.txt'), 'text')
+    await keepVersionsOfOutsideChange('x.txt')
+    await keepVersionsOfOutsideChange('Gone.md')
+    await keepVersionsOfOutsideChange('.mdnotes/settings.md')
+    await settleNowForTests()
+    expect(versionFolders()).toHaveLength(0)
   })
 })
 
@@ -247,9 +365,29 @@ describe('the tidy-up', () => {
     expect(left.filter((v) => now - v.at < 7 * 24 * 60 * MIN).length).toBe(14)
     expect(left.length).toBeLessThan(40)
 
+    // Months later the note is still there: its newest copy stays (2026-11-27).
+    const newest = left[0]
     at(400 * 24 * 60 * MIN)
     await sweepVersions()
-    expect(versionFolders()).toHaveLength(0)
+    expect((await listVersions('T.md')).map((v) => v.token)).toEqual([newest.token])
     await fs.access(path.join(root, 'T.md')) // the note itself is untouched
+
+    // Deleted outside the app (Finder): nothing is kept for a note that has gone.
+    rmSync(path.join(root, 'T.md'))
+    await sweepVersions()
+    expect(versionFolders()).toHaveLength(0)
+  })
+
+  it('a damaged note.json pointing out of the vault does not keep its copies', async () => {
+    writeFileSync(path.join(root, 'D.md'), 'first words')
+    await writeNote('D.md', 'second words')
+    const [id] = versionFolders()
+    writeFileSync(path.join(root, ...VERSIONS_DIR.split('/'), id, 'note.json'), JSON.stringify({ path: '../D.md' }))
+    writeFileSync(path.join(root, '..', 'D.md'), 'outside') // something real is there
+    resetForTests()
+    at(400 * 24 * 60 * MIN)
+    await sweepVersions()
+    rmSync(path.join(root, '..', 'D.md'))
+    expect(versionFolders()).toHaveLength(0)
   })
 })

@@ -184,7 +184,8 @@ async function writeCopy(ctx: Ctx, ix: Index, rel: string, text: string): Promis
 /** Called by `writeNote` just before it replaces a note. `before` is what is on
  *  disk now (null for a note that doesn't exist yet), `after` what is about to be
  *  written. Keeps `before` when this save takes a big piece away; when the note
- *  has no copy at all yet (so the note as it first was is never lost); and, on a
+ *  has no copy at all yet (so the note as it first was is never lost); when
+ *  `before` is another program's change still settling; and, on a
  *  timed setting, when its newest copy is older than the chosen gap. On "when
  *  you close the note" the rest are kept by the renderer, as the note closes. */
 export function keepBeforeSave(ctx: Ctx, rel: string, before: string | null, after: string): Promise<void> {
@@ -194,7 +195,19 @@ export function keepBeforeSave(ctx: Ctx, rel: string, before: string | null, aft
     const k = ctx.fold(rel)
     const newest = await newestOf(ctx, ix, k)
     const now = Date.now()
-    const due = !newest || (everyMs !== null && now - newest.at >= everyMs)
+    // Another program's text, about to be saved over before it settled
+    // (`keepOutsideChange`): always kept — this save is the change that would lose it.
+    const theirs = settling.get(savedKey(ctx, rel))
+    if (theirs) {
+      clearTimeout(theirs.timer)
+      settling.delete(savedKey(ctx, rel))
+    }
+    // Text on disk that our last save didn't put there: another program wrote it,
+    // even if the folder watcher hasn't said so yet (its report comes ~0.4 s late,
+    // and this save may land first). Kept before it is written over.
+    const ours = lastSaved.get(savedKey(ctx, rel))
+    const foreign = ours !== undefined && ours !== before
+    const due = !newest || !!theirs || foreign || (everyMs !== null && now - newest.at >= everyMs)
     if (!due && removedChars(before, after) < BIG_REMOVAL_CHARS) return
     if (newest?.text === before) {
       // Already kept, word for word. Count it as kept now, so the gap runs
@@ -204,6 +217,132 @@ export function keepBeforeSave(ctx: Ctx, rel: string, before: string | null, aft
     }
     await writeCopy(ctx, ix, rel, before)
   })
+}
+
+// ---------------------------------------------------------------------------
+// Another program changed a note (Cowork, Claude, Obsidian, the other computer
+// through OneDrive) — Reuben, 2026-11-27: "keep a copy when another program changes
+// a note" (replaced "notes changed by other apps aren't watched", 2026-11-03).
+// Only while the app is open: the folder watcher is what sees the change.
+// Two copies can come of it:
+//  - BEFORE: what our own saves last put in the note this session, if the other
+//    program wrote over it — the typing it would otherwise take away.
+//  - AFTER: the other program's text, once the note has been quiet for
+//    `SETTLE_MS` — so a program that saves every couple of seconds (Obsidian
+//    while you type) leaves one copy, and its text is there to go back to when
+//    the NEXT change writes over it.
+// ---------------------------------------------------------------------------
+
+/** How long a note changed by another program has to stay unchanged before its
+ *  new text is kept. */
+export const SETTLE_MS = 30_000
+
+/** The text our own saves last put in each note this session: `${root}\0${folded path}`
+ *  → text, the most recently saved last. Capped (`SAVED_MAX_*`), oldest out first,
+ *  so an import of hundreds of notes or a rename that fixes links in many never
+ *  holds a whole notes folder in memory; the notes being typed in are the newest. */
+const lastSaved = new Map<string, string>()
+let lastSavedBytes = 0
+export const SAVED_MAX_NOTES = 200
+export const SAVED_MAX_CHARS = 8_000_000
+function setSaved(key: string, text: string): void {
+  dropSaved(key)
+  lastSaved.set(key, text)
+  lastSavedBytes += text.length
+  for (const [k, t] of lastSaved) {
+    if (lastSaved.size <= SAVED_MAX_NOTES && lastSavedBytes <= SAVED_MAX_CHARS) break
+    lastSaved.delete(k)
+    lastSavedBytes -= t.length
+  }
+}
+function dropSaved(key: string): void {
+  const t = lastSaved.get(key)
+  if (t === undefined) return
+  lastSaved.delete(key)
+  lastSavedBytes -= t.length
+}
+/** Where the app itself just moved a note or folder (folded `${root}\0${path}` → when).
+ *  The folder watcher reports every note inside a moved folder as newly added —
+ *  the app's own move, not another program — so those are passed over for a moment. */
+const movedHere = new Map<string, number>()
+const MOVED_QUIET_MS = 10_000
+function justMovedHere(ctx: Ctx, rel: string): boolean {
+  const k = savedKey(ctx, rel)
+  const now = Date.now()
+  for (const [to, at] of movedHere) {
+    if (now - at > MOVED_QUIET_MS) movedHere.delete(to)
+    else if (k === to || k.startsWith(to + '/')) return true
+  }
+  return false
+}
+/** Notes changed by another program, waiting to go quiet: the timer and what it runs. */
+const settling = new Map<string, { timer: NodeJS.Timeout; run: () => Promise<void> }>()
+const savedKey = (ctx: Ctx, rel: string): string => `${ctx.root}\0${ctx.fold(rel)}`
+
+/** `writeNote` wrote `text` into the note at `rel`. */
+export function noteSaved(ctx: Ctx, rel: string, text: string): void {
+  setSaved(savedKey(ctx, rel), text)
+}
+
+async function readNoteAt(ctx: Ctx, rel: string): Promise<string | null> {
+  try {
+    return await fs.readFile(path.join(ctx.root, ...rel.split('/')), 'utf8')
+  } catch {
+    return null // gone, or a folder
+  }
+}
+
+/** The folder watcher saw another program change (or add) the note at `rel`. */
+export function keepOutsideChange(ctx: Ctx, rel: string): Promise<void> {
+  return serial(async () => {
+    if (justMovedHere(ctx, rel)) return // the app's own move of its folder
+    const text = await readNoteAt(ctx, rel)
+    if (text === null) return
+    const k = savedKey(ctx, rel)
+    const ours = lastSaved.get(k)
+    if (ours === text) return // our own save after all
+    if (ours !== undefined) {
+      dropSaved(k) // what is in the note now is not ours
+      if (ours.trim() !== '') {
+        const ix = await load(ctx)
+        const newest = await newestOf(ctx, ix, ctx.fold(rel))
+        if (newest?.text !== ours) await writeCopy(ctx, ix, rel, ours)
+      }
+    }
+    clearTimeout(settling.get(k)?.timer)
+    const run = (): Promise<void> => {
+      settling.delete(k)
+      return keepSettled(ctx, rel).catch((e) => console.error('could not keep an earlier version', e))
+    }
+    const timer = setTimeout(() => void run(), SETTLE_MS)
+    timer.unref?.()
+    settling.set(k, { timer, run })
+  })
+}
+
+function keepSettled(ctx: Ctx, rel: string): Promise<void> {
+  return serial(async () => {
+    if (index && index.root !== ctx.root) return // another notes folder is open now
+    const text = await readNoteAt(ctx, rel)
+    if (text === null || text.trim() === '') return
+    if (lastSaved.get(savedKey(ctx, rel)) === text) return // our save since: the setting's copies cover it
+    const ix = await load(ctx)
+    const newest = await newestOf(ctx, ix, ctx.fold(rel))
+    if (newest?.text === text) return
+    await writeCopy(ctx, ix, rel, text)
+  })
+}
+
+/** For tests: how many notes' saved text is held, and how many characters in all. */
+export function savedHeldForTests(): { notes: number; chars: number } {
+  return { notes: lastSaved.size, chars: lastSavedBytes }
+}
+
+/** For tests: keep the settled copies now rather than after `SETTLE_MS`. */
+export async function settleNowForTests(): Promise<void> {
+  const due = [...settling.values()]
+  for (const d of due) clearTimeout(d.timer)
+  await Promise.all(due.map((d) => d.run()))
 }
 
 /** Keep what is on disk now, whatever the clock says — done before a restore or a
@@ -247,6 +386,15 @@ export function followMove(ctx: Ctx, fromRel: string, toRel: string): Promise<vo
         ix.newest.set(nk, n)
       }
     }
+    // What our saves last put in each note follows it too, so another program
+    // writing over the note at its new name still leaves that text as a copy.
+    const prefix = savedKey(ctx, fromRel)
+    for (const [key, text] of [...lastSaved]) {
+      if (key !== prefix && !key.startsWith(prefix + '/')) continue
+      dropSaved(key)
+      setSaved(savedKey(ctx, toRel) + key.slice(prefix.length), text)
+    }
+    movedHere.set(savedKey(ctx, toRel), Date.now())
   })
 }
 
@@ -310,8 +458,20 @@ export function read(ctx: Ctx, rel: string, token: string): Promise<string> {
   })
 }
 
-/** Tidy away what has aged out (shared/noteVersions.ts `versionsToDrop`), and
- *  folders left with nothing in them. Also catches folders whose note.json was
+/** Is the note a folder of copies belongs to still there (in the notes, the bin
+ *  or Recovery)? Then its newest copy is never tidied away. A path that would
+ *  leave the vault (a damaged note.json) counts as gone. */
+async function noteExists(ctx: Ctx, rel: string | undefined): Promise<boolean> {
+  if (!rel) return false
+  const abs = path.resolve(ctx.root, ...rel.split('/'))
+  const back = path.relative(ctx.root, abs)
+  if (back === '' || back.startsWith('..') || path.isAbsolute(back)) return false
+  const st = await fs.stat(abs).catch(() => null)
+  return !!st?.isFile()
+}
+
+/** Tidy away what has aged out (shared/noteVersions.ts `versionsToDrop` — the
+ *  newest copy of a note that is still there stays), and folders left with nothing in them. Also catches folders whose note.json was
  *  lost, so they don't sit there forever. */
 export function sweep(ctx: Ctx): Promise<void> {
   return serial(async () => {
@@ -325,7 +485,7 @@ export function sweep(ctx: Ctx): Promise<void> {
     const now = Date.now()
     for (const id of names.filter(isVersionId)) {
       const versions = await listFolder(ctx, id)
-      const drop = new Set(versionsToDrop(versions, now))
+      const drop = new Set(versionsToDrop(versions, now, undefined, await noteExists(ctx, ix.pathOf.get(id))))
       for (const file of drop) await fs.unlink(path.join(folderOf(ctx, id), file)).catch(() => {})
       if (versions.every((v) => drop.has(v.file))) await removeFolder(ctx, ix, id)
     }
@@ -336,4 +496,9 @@ export function sweep(ctx: Ctx): Promise<void> {
 /** For tests: forget what is in memory, as a fresh launch would. */
 export function resetForTests(): void {
   index = null
+  lastSaved.clear()
+  lastSavedBytes = 0
+  movedHere.clear()
+  for (const d of settling.values()) clearTimeout(d.timer)
+  settling.clear()
 }

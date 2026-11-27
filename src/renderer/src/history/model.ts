@@ -139,3 +139,26 @@ export function putBack(nowText: string, piece: Extract<Piece, { kind: 'removed'
 export function hasWords(piece: Piece): boolean {
   return piece.text.trim() !== ''
 }
+
+/** What changed between a copy and the note now, in words: `summary` above the
+ *  copy ("2 pieces removed since · 5 lines added since."), `short` under its time
+ *  in the list ("2 removed · 5 added"), so the right time can be found without
+ *  opening each (Reuben, 2026-11-27). `identical` = word for word the note now (the
+ *  comparison treats a lightly edited line as the same line, so it can't say). */
+export function describeChange(c: Comparison, identical: boolean): { summary: string; short: string } {
+  if (identical) return { summary: 'The same as the note now.', short: 'Same as now' }
+  const gone = c.pieces.filter((p) => p.kind === 'removed' && hasWords(p)).length
+  const added = c.addedLines
+  const parts: string[] = []
+  const bits: string[] = []
+  if (gone) {
+    parts.push(`${gone} ${gone === 1 ? 'piece' : 'pieces'} removed since`)
+    bits.push(`${gone} removed`)
+  }
+  if (added) {
+    parts.push(`${added} ${added === 1 ? 'line' : 'lines'} added since`)
+    bits.push(`${added} added`)
+  }
+  if (!parts.length) return { summary: 'Only small edits since — nothing was removed.', short: 'Small edits' }
+  return { summary: parts.join(' · ') + '.', short: bits.join(' · ') }
+}

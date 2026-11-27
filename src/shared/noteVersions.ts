@@ -45,7 +45,8 @@ export function versionEveryMs(id: VersionEveryId): number | null {
  *  text — about a sentence — so "just before I deleted the paragraph" always
  *  exists. */
 export const BIG_REMOVAL_CHARS = 100
-/** Every version for a week, then one a day per note up to 30 days, then gone. */
+/** Every version for a week, then one a day per note up to 30 days, then gone —
+ *  except each note's newest copy while the note exists (`versionsToDrop`). */
 export const KEEP_ALL_MS = 7 * DAY
 export const KEEP_DAILY_MS = 30 * DAY
 
@@ -100,19 +101,27 @@ export function localDay(at: number): string {
 }
 
 /** Which of one note's versions the tidy-up deletes: none younger than a week;
- *  between a week and 30 days, all but the last of each day; everything older. */
+ *  between a week and 30 days, all but the last of each day; everything older.
+ *  `keepNewest` (the note is still there): its newest copy stays however old, so
+ *  a note left alone for months still has one to go back to (Reuben, 2026-11-27 —
+ *  replaced "after 30 days, gone" for a note that still exists). Copies of a note
+ *  that has gone (renamed or deleted outside the app) still all age out. */
 export function versionsToDrop(
   versions: { file: string; at: number }[],
   now: number,
-  dayOf: (at: number) => string = localDay
+  dayOf: (at: number) => string = localDay,
+  keepNewest = false
 ): string[] {
   const drop: string[] = []
   const lastOfDay = new Map<string, { file: string; at: number }>()
+  let newest: { file: string; at: number } | null = null
+  if (keepNewest) for (const v of versions) if (!newest || v.at > newest.at) newest = v
   for (const v of versions) {
     const age = now - v.at
     if (age < KEEP_ALL_MS) continue
     if (age >= KEEP_DAILY_MS) {
-      drop.push(v.file)
+      // (Between a week and 30 days the newest is already safe: it is the last of its day.)
+      if (v !== newest) drop.push(v.file)
       continue
     }
     const day = dayOf(v.at)

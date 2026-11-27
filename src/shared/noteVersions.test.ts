@@ -75,4 +75,13 @@ describe('versionsToDrop — the tidy-up', () => {
   it('drops everything 30 days old or more', () => {
     expect(versionsToDrop([v(KEEP_DAILY_MS, 'old'), v(90 * DAY, 'older')], now, dayOf).sort()).toEqual(['old', 'older'])
   })
+  it('keeps the newest copy however old while the note still exists (2026-11-27)', () => {
+    const list = [v(90 * DAY, 'older'), v(KEEP_DAILY_MS, 'old'), v(200 * DAY, 'oldest')]
+    expect(versionsToDrop(list, now, dayOf, true).sort()).toEqual(['older', 'oldest'])
+    // a recent copy is the newest: every old one still goes
+    expect(versionsToDrop([v(DAY, 'new'), v(90 * DAY, 'older')], now, dayOf, true)).toEqual(['older'])
+    // between a week and 30 days nothing changes: the newest is the last of its day
+    const base = 10 * DAY
+    expect(versionsToDrop([v(base, 'late'), v(base + 3600_000, 'mid')], now, dayOf, true)).toEqual(['mid'])
+  })
 })
