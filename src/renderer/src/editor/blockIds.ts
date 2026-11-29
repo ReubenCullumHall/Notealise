@@ -4,6 +4,7 @@ import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import type { SyntaxNode, Tree } from '@lezer/common'
 import { blockLabel, frontmatterEnd, indexBlocks, newBlockId, tagOf } from '../../../shared/blocks'
 import { toggleMarkdown } from './toggleModel'
+import { loneDashIsBullet } from './loneDash'
 
 // What in a note can be linked to, and the hidden tag that makes a block
 // linkable (`[[Waves#^k3x9]]` — the format is in shared/blocks.ts).
@@ -55,7 +56,7 @@ function fullTree(state: EditorState): Tree {
 export function stateForText(text: string): EditorState {
   return EditorState.create({
     doc: text,
-    extensions: [markdown({ base: markdownLanguage, extensions: [toggleMarkdown] })]
+    extensions: [markdown({ base: markdownLanguage, extensions: [toggleMarkdown, loneDashIsBullet] })]
   })
 }
 

@@ -6,6 +6,7 @@ import { linkEnv, setLinkEnv, type LinkEnv } from '../editor/linkEnv'
 import { livePreview } from '../editor/livePreview'
 import { toggleList } from '../editor/toggleList'
 import { toggleMarkdown } from '../editor/toggleModel'
+import { loneDashIsBullet } from '../editor/loneDash'
 import { blockMath } from '../editor/blockMath'
 import { blockTable } from '../editor/blockTable'
 import { editorStyling } from '../editor/highlight'
@@ -116,7 +117,7 @@ export function VersionView({ pieces, env, busy, onPutBack }: Props): React.JSX.
           EditorState.readOnly.of(true),
           EditorView.editable.of(false),
           linkEnv,
-          markdown({ base: markdownLanguage, extensions: [toggleMarkdown] }),
+          markdown({ base: markdownLanguage, extensions: [toggleMarkdown, loneDashIsBullet] }),
           EditorView.lineWrapping,
           livePreview,
           toggleList,

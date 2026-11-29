@@ -31,6 +31,7 @@ import { mathEditor } from './mathEditor'
 import { blockTable } from './blockTable'
 import { toggleList } from './toggleList'
 import { toggleMarkdown } from './toggleModel'
+import { loneDashIsBullet } from './loneDash'
 import { lineMove } from './lineMove'
 import { dragGhost } from './dragGhost'
 import { blockFlash } from './blockFlash'
@@ -115,8 +116,9 @@ export function baseExtensions(links?: LinkHandlersRef): Extension[] {
     // select-next-occurrence, Mod-Alt-g goto-line) is free.
     keymap.of(searchKeymap),
     // `toggleMarkdown` teaches the parser the `<details>` title and end lines
-    // a toggle list is stored as (toggleModel.ts).
-    markdown({ base: markdownLanguage, extensions: [toggleMarkdown] }),
+    // a toggle list is stored as (toggleModel.ts). `loneDashIsBullet`: a lone `-` under text
+    // is a bullet, not a heading (loneDash.ts).
+    markdown({ base: markdownLanguage, extensions: [toggleMarkdown, loneDashIsBullet] }),
     EditorView.lineWrapping,
     // Stop switching the machine's OWN spell checker off. CodeMirror hardcodes
     // `spellcheck: "false"` onto its editable element (view/index.js's
