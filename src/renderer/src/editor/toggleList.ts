@@ -159,7 +159,10 @@ function lineDeco(depth: number, title: boolean): Decoration {
   if (!d) {
     d = Decoration.line({
       class: title ? 'cm-toggle-line cm-toggle-title' : 'cm-toggle-line',
-      attributes: { style: `padding-left: calc(28px + ${depth} * var(--toggle-indent))` }
+      attributes: {
+        // --toggle-pad: so a list line's hang (listHang.ts) adds to this indent, not replaces it
+        style: `padding-left: calc(28px + ${depth} * var(--toggle-indent)); --toggle-pad: calc(${depth} * var(--toggle-indent))`
+      }
     })
     lineDecos.set(key, d)
   }

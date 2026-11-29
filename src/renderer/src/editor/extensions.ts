@@ -30,6 +30,7 @@ import { pagePaper } from './pagePaper'
 import { mathEditor } from './mathEditor'
 import { blockTable } from './blockTable'
 import { toggleList } from './toggleList'
+import { listHang } from './listHang'
 import { toggleMarkdown } from './toggleModel'
 import { loneDashIsBullet } from './loneDash'
 import { lineMove } from './lineMove'
@@ -190,6 +191,8 @@ export function baseExtensions(links?: LinkHandlersRef): Extension[] {
     // Toggle lists: the arrow, the indent and the hidden lines (toggleList.ts).
     // Ahead of blockMath and blockTable, which ask it what is hidden.
     toggleList,
+    // A list item's second line starts under its first word, not under the bullet (listHang.ts).
+    listHang,
     blockMath,
     // A Mermaid chart as a card (blockChart.ts). Ahead of blockGuard, which keeps the cursor off it.
     blockChart,

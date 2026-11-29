@@ -7340,3 +7340,17 @@ html.space-vt::view-transition-new(root) {
 .doc-text .cm-focused .cm-selectionBackground {
   background: rgb(var(--accent-500) / 0.25) !important;
 }
+
+/* A list item that runs onto a second line starts it under its own first word,
+   not back under the bullet (Reuben, 2026-11-29). --hang is measured per line by
+   listHang.ts; --toggle-pad is the toggle indent toggleList.ts writes inline, so a
+   list inside a toggle keeps both. !important because that toggle padding is inline.
+   Only the line's first row is pulled back; nothing inside the line (a maths box, a
+   checkbox) inherits the negative indent. */
+.cm-line.cm-hang {
+  padding-left: calc(28px + var(--toggle-pad, 0px) + var(--hang)) !important;
+  text-indent: calc(-1 * var(--hang));
+}
+.cm-line.cm-hang * { text-indent: 0; }
+/* the onboarding demo box has no 28px gutter (see .onb-write-box above) */
+.onb-write-box .cm-editor .cm-line.cm-hang { padding-left: var(--hang) !important; }

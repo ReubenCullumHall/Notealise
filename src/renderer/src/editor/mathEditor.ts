@@ -230,7 +230,7 @@ function enterIcon(): SVGSVGElement {
  *  the LaTeX lined up on the same left edge as the note's own words. */
 function coords(view: EditorView, dom: HTMLElement, input: HTMLTextAreaElement): Rect {
   const content = view.contentDOM.getBoundingClientRect()
-  const line = view.contentDOM.querySelector<HTMLElement>('.cm-line')
+  const line = view.contentDOM.querySelector<HTMLElement>('.cm-line:not(.cm-hang)')
   const pad = line ? parseFloat(getComputedStyle(line).paddingLeft) || 0 : 0
   const cs = getComputedStyle(input)
   const inset = input.offsetLeft + input.clientLeft + (parseFloat(cs.paddingLeft) || 0)
