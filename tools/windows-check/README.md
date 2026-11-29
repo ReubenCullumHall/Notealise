@@ -89,3 +89,8 @@ see), long tasks (over 50 ms: the window frozen), and for `click` CDP `Performan
   colour and drag the strip; the script prints how many different shades it saw. The vault copy sits in TEMP, not
   OneDrive, so OneDrive's slower writes are NOT reproduced. Python's `shutil` needs `\\?\` long paths for a real vault.
 
+## Mac scripts on Windows — `mac-scripts/` (2026-11-29)
+
+`python -X utf8 mac-scripts/run.py ../app-check/run_list_hang.py 9421 <shots>` runs a Mac check script as it is: `lab.py` stands in for
+`app-check/lab.py` (Electron path, closing, memory), files are written with LF and Meta+ keys become Control+. `LAB_EXTRA` adds Electron flags
+(`--force-device-scale-factor=1.25`). `dlg.py` answers a real Save/Open box through its own controls, so nothing is typed into Reuben's windows.
