@@ -6714,6 +6714,35 @@ html.space-vt::view-transition-new(root) {
   border: 0;
 }
 .saveas-pdf iframe.next { visibility: hidden; }
+/* Where a scroll bar takes room (Windows, Linux), the reader's bar for a 2+ page note
+   took it from the page: the page shrank and the reader's dark ground showed down the
+   side and between the pages (Windows pass 2026-11-29). So the frame is wider by the
+   bar, and what shows of it is cut to two pieces: the sheet, and the bar beside it.
+   One pixel more is cropped (all round, and off the bar's inner edge) than above, because at 125% and 150% the rim
+   lands between screen pixels and left a hairline. */
+.saveas-pdf.bars { overflow: visible; }
+.saveas-pdf.bars iframe {
+  top: -3px;
+  left: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 10px);
+  clip-path: inset(3px 4px 7px);
+}
+.saveas-pdf.bars iframe.many {
+  width: calc(100% + 8px + var(--bar));
+  clip-path: polygon(
+    4px 3px,
+    calc(100% - 4px - var(--bar)) 3px,
+    calc(100% + 1px - var(--bar)) 3px,
+    100% 3px,
+    100% calc(100% - 7px),
+    calc(100% + 1px - var(--bar)) calc(100% - 7px),
+    calc(100% + 1px - var(--bar)) 3px,
+    calc(100% - 4px - var(--bar)) 3px,
+    calc(100% - 4px - var(--bar)) calc(100% - 7px),
+    4px calc(100% - 7px)
+  );
+}
 /* Paper: A4 / US Letter as two halves of one pill on the label's own line,
    then the two ticks. */
 .saveas-paper-row {

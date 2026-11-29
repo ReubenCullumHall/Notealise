@@ -7,6 +7,18 @@
 // `printToPDF` and for the printer alike, so what is saved and what is printed get
 // them from the same rule. Pure, so it is tested without a window (paper.test.ts).
 
+/** US and Canadian machines print on Letter; everyone else on A4. From the computer's own region
+ *  (intl.ts `userLocale`), not the window's language: a UK PC in US English was given Letter (2026-11-29). */
+export function letterFor(locale: string | undefined): boolean {
+  if (!locale) return false
+  try {
+    const region = new Intl.Locale(locale).region
+    return region === 'US' || region === 'CA'
+  } catch {
+    return false
+  }
+}
+
 export interface PaperChoice {
   /** US Letter rather than A4. Starts as the computer's region (page.ts `usesLetter`). */
   letter: boolean

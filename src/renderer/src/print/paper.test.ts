@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AWKWARD_NAMES } from '../../../shared/awkwardNames'
-import { cssText, headerTitle, HEADER_TITLE_MAX, marginBoxes } from './paper'
+import { cssText, headerTitle, HEADER_TITLE_MAX, letterFor, marginBoxes } from './paper'
 
 /** What a CSS string reads as, undoing exactly the escapes CSS defines. */
 function readCss(quoted: string): string {
@@ -11,6 +11,19 @@ function readCss(quoted: string): string {
       hex ? String.fromCodePoint(parseInt(hex, 16)) : (ch as string)
     )
 }
+
+describe('letterFor', () => {
+  it('is Letter in the US and Canada, A4 everywhere else', () => {
+    for (const l of ['en-US', 'en-CA', 'fr-CA', 'es-US']) expect(letterFor(l)).toBe(true)
+    for (const l of ['en-GB', 'fr-FR', 'de-DE', 'en', 'en-GB-u-hc-h23']) expect(letterFor(l)).toBe(false)
+  })
+
+  it('is A4 for nothing, or for something that is not a locale', () => {
+    expect(letterFor(undefined)).toBe(false)
+    expect(letterFor('')).toBe(false)
+    expect(letterFor('not a locale!')).toBe(false)
+  })
+})
 
 describe('cssText', () => {
   it('reads back as the same words, for every awkward name', () => {

@@ -55,6 +55,25 @@ function pdfSheet(box: { w: number; h: number }, letter: boolean): React.CSSProp
   return { width: Math.round(h / tall), height: Math.round(h) }
 }
 
+/** How much room a scroll bar takes from what it scrolls: 15 on Windows, 0 where bars
+ *  float over the page (a Mac's usual setting). Read from an empty frame, because the app
+ *  restyles its own scroll bars and the PDF reader's is the computer's. */
+function scrollBarWidth(): number {
+  const f = document.createElement('iframe')
+  f.setAttribute('aria-hidden', 'true')
+  f.tabIndex = -1
+  f.style.cssText = 'position:absolute;left:-9999px;top:0;width:100px;height:100px;border:0;visibility:hidden'
+  document.body.appendChild(f)
+  try {
+    const root = f.contentDocument?.documentElement
+    if (!root) return 0
+    root.style.overflowY = 'scroll'
+    return Math.max(0, 100 - root.clientWidth)
+  } finally {
+    f.remove()
+  }
+}
+
 /** Width of the sheet the preview lays out at, in CSS pixels: A4 or Letter for
  *  paper, a browser window's reading width for a web page. */
 const SHEET_PX = { a4: 794, letter: 816, web: 920 }
@@ -207,6 +226,9 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
     }, 150)
   }
 
+  const [bar, setBar] = useState(0)
+  useLayoutEffect(() => setBar(scrollBarWidth()), [])
+
   const boxRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     boxRef.current?.focus()
@@ -272,7 +294,10 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
       >
         <div ref={well} className={'saveas-well' + (shown === 'html' ? ' web' : '')} aria-label="Preview">
           {note && paged && (
-            <div className="saveas-pdf" style={pdfSheet(box, (pdfNext ?? pdf)?.letter ?? paper.letter)}>
+            <div
+              className={'saveas-pdf' + (bar ? ' bars' : '')}
+              style={{ ...pdfSheet(box, (pdfNext ?? pdf)?.letter ?? paper.letter), '--bar': `${bar}px` } as React.CSSProperties}
+            >
               {[pdf, pdfNext].map(
                 (p, i) =>
                   p && (
@@ -282,7 +307,7 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
                       // the reader's own bar and page list hidden: this is a preview, not a reader
                       src={`${p.url}#toolbar=0&navpanes=0&view=Fit`}
                       tabIndex={-1}
-                      className={i === 1 ? 'next' : ''}
+                      className={(i === 1 ? 'next' : '') + (p.pages > 1 ? ' many' : '')}
                       onLoad={i === 1 ? showPdf : undefined}
                     />
                   )

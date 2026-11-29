@@ -8,7 +8,8 @@ import type { InstalledFont } from '../../../shared/fonts'
 import type { PrintFontFace, PrintNoteRequest, PrintNoteResult, PrintPreviewResult } from '../../../shared/printNote'
 import { highlightOnPaper, textOnPaper } from './contrast'
 import { noteBodyHtml, startsWithTitle } from './noteHtml'
-import { marginBoxes, type PaperChoice } from './paper'
+import { userLocale } from '../intl'
+import { letterFor, marginBoxes, type PaperChoice } from './paper'
 
 // A note, as a printed page: the DOM half. noteHtml.ts turns the markdown into
 // HTML text; this makes it safe, swaps the things paper can't hold (a voice note,
@@ -503,8 +504,8 @@ ${hl}${tc}
 // Doing it — the Save as window (print/SaveAs.tsx) drives these
 // ---------------------------------------------------------------------------
 
-/** US and Canadian machines print on Letter; everyone else on A4. */
-export const usesLetter = (): boolean => /^en-(US|CA)$/i.test(navigator.language)
+/** The paper this computer prints on, by its region (the window's language only when the OS gave none). */
+export const usesLetter = (): boolean => letterFor(userLocale ?? navigator.language)
 
 /** What the note says, made once per opening of the window: the look and the
  *  format only change the stylesheet around it. */
