@@ -167,7 +167,7 @@ const PART_KEYS: Record<LookPart, readonly (keyof SpaceLook)[]> = {
   // single note.
   appearance: ['emoji', 'islandName', 'theme', 'textTone', 'buttonDefinition', 'density', 'corners', 'editorWidth', 'accent', 'accentMode', 'accentUiText', 'pageLook', 'font', 'uiFont', 'dyslexiaFont', 'tint', 'pageLookIntensity', 'pageLookAccent'],
   colour: ['colorStyle', 'colorAuto', 'colorInherit', 'colorFadeNested', 'colorPalette', 'formatColors'],
-  arranging: ['freeArrange', 'compactNav'],
+  arranging: ['freeArrange', 'newAtTop', 'compactNav'],
   links: ['showLinks', 'linksPosition'],
   // Markdown pro left this group 2026-11-07: it is one app-wide switch now (Settings → Extra features).
   noteExtras: ['showPath', 'showIsland', 'showNoteInfo'],

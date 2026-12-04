@@ -1509,6 +1509,12 @@ export function SpaceArranging({ space, onChange }: SpaceProps): React.JSX.Eleme
           label="Mix notes and folders freely"
           hint="Off, folders sit at the top of each level with notes underneath. On, they share one order — drag a note above a folder, or a folder between two notes, and it stays there."
         />
+        <ToggleRow
+          on={space.newAtTop}
+          onClick={() => onChange({ newAtTop: !space.newAtTop })}
+          label="New notes and folders go at the top"
+          hint="A note or folder made with Note, Folder or New note lands first in its list, just under anything pinned. Off, it lands at the bottom."
+        />
         <p className="mt-3 px-1 text-[11.5px] leading-relaxed text-ink-400">
           Your arrangement is stored the same way either way, so switching this on and back off never
           scrambles anything.

@@ -206,6 +206,10 @@ export interface Space {
    *  on: they're icon-only, centred as a group — same look the sidebar
    *  already falls back to on its own once dragged narrower than ~220px. */
   compactNav: boolean
+  /** on: New note / New folder put the new entry at the TOP of its level (under
+   *  the Pinned section, which sits above the list anyway); off: at the bottom.
+   *  On by default (Reuben, 2026-12-04). */
+  newAtTop: boolean
   // --- the note's own chrome ---
   // These three belong to a space rather than the app because how a set of
   // notes READS is a property of that set: a revision space wants its links in
@@ -612,6 +616,7 @@ export const DEFAULT_SPACE: Space = {
   // Existing vaults keep whatever their settings.json already records.
   freeArrange: true,
   compactNav: false,
+  newAtTop: true,
   showLinks: true,
   // All four "while scrolling" settings default ON — nothing about how the
   // app looks changes for anyone until they opt a bar into hiding.
@@ -838,6 +843,7 @@ function normalizeSpace(raw: unknown, legacy: LegacyChrome = {}): Space {
     formatColors: normalizeFormatColors(s.formatColors),
     freeArrange: typeof s.freeArrange === 'boolean' ? s.freeArrange : DEFAULT_SPACE.freeArrange,
     compactNav: typeof s.compactNav === 'boolean' ? s.compactNav : DEFAULT_SPACE.compactNav,
+    newAtTop: typeof s.newAtTop === 'boolean' ? s.newAtTop : DEFAULT_SPACE.newAtTop,
     showLinks: chrome(s.showLinks, legacy.showLinks, DEFAULT_SPACE.showLinks),
     pinNoteHeader: typeof s.pinNoteHeader === 'boolean' ? s.pinNoteHeader : DEFAULT_SPACE.pinNoteHeader,
     pinTabs: typeof s.pinTabs === 'boolean' ? s.pinTabs : DEFAULT_SPACE.pinTabs,

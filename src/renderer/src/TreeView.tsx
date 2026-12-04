@@ -433,15 +433,22 @@ export function TreeView({
     // to the top of the ordinary rows instead, just under the group: the highest
     // place a drop really lands.
     const inMoved = !!metaOf(workspace, node.path).movedAt
+    // Inside a pinned folder the notes and folders rearrange like the notes list
+    // (Reuben, 2026-12-04: "you should be able to rearrange notes inside a folder").
+    // The pinned entries themselves (the section's own level) still only pin or take
+    // a drop into a folder. Pinned shows no "Moved" group, so its first row is plain.
+    const inPinnedFolder = mode === 'pinned' && !nodes.some((n) => n.path === node.path)
     if (node.type === 'dir' && rel > 0.25 && rel < 0.75 && dropOk(node.path)) {
       next = { kind: 'into', path: node.path }
-    } else if (reorders && node.type === 'dir' && rel >= 0.75 && isOpen(node.path) && node.children?.length && dropOk(node.path)) {
+    } else if ((reorders || mode === 'pinned') && node.type === 'dir' && rel >= 0.75 && isOpen(node.path) && node.children?.length && dropOk(node.path)) {
       // An OPEN folder's bottom edge is drawn between it and its first note, so the
       // drop goes there — first inside the folder. "After the folder" put it below
       // everything the folder holds, rows away from the line (2026-11-18).
       // The first ordinary note, even if it is the one being dragged: a line on
       // itself means "stays where it is", which is what that spot is.
-      const first = splitMoved(node.children, workspace, freeArrange).rest[0]
+      const first = reorders
+        ? splitMoved(node.children, workspace, freeArrange).rest[0]
+        : sortSiblings(node.children, workspace, freeArrange)[0]
       next = first ? { kind: 'sibling', path: first.path, after: false } : { kind: 'into', path: node.path }
     } else if (reorders && !fixedLevel && inMoved && dropOk(parentOf(node.path))) {
       const dir = parentOf(node.path)
@@ -450,7 +457,7 @@ export function TreeView({
       // Everything at this level is under "Moved": the one place left is just under
       // the group, which is where "into the folder" puts it.
       next = top ? { kind: 'sibling', path: top.path, after: false } : { kind: 'into', path: dir }
-    } else if (reorders && !fixedLevel && dropOk(parentOf(node.path))) {
+    } else if ((reorders || inPinnedFolder) && !fixedLevel && dropOk(parentOf(node.path))) {
       next = { kind: 'sibling', path: node.path, after: rel >= 0.5 }
     } else if (node.type === 'dir' && dropOk(node.path)) {
       next = { kind: 'into', path: node.path }

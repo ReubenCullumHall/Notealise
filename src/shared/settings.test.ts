@@ -96,6 +96,15 @@ describe('normalizeSettings', () => {
     )
   })
 
+  it('puts new notes and folders at the top unless a space says otherwise', () => {
+    // newAtTop defaults ON (Reuben, 2026-12-04); a stored false keeps the bottom,
+    // and a non-boolean falls back to the default rather than flipping it.
+    expect(DEFAULT_SPACE.newAtTop).toBe(true)
+    expect(activeSpace(normalizeSettings({})).newAtTop).toBe(true)
+    expect(activeSpace(normalizeSettings({ spaces: [{ folder: 'a', newAtTop: false }] })).newAtTop).toBe(false)
+    expect(activeSpace(normalizeSettings({ spaces: [{ folder: 'a', newAtTop: 'false' }] })).newAtTop).toBe(true)
+  })
+
   it('never turns a chrome option on or off on a coercion', () => {
     // 'false' and 0 are the ones that matter: coercing either would flip a
     // setting for someone who never asked, and all four of these MOVE the note

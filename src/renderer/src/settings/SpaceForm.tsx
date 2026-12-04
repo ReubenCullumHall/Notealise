@@ -132,7 +132,7 @@ export function SpaceForm({
           openSignal={opens('Sidebar')}
           hint="How tightly it packs, how it orders notes and folders, and its Note / Folder buttons"
         >
-          {foldDiffers(['density', 'freeArrange', 'compactNav'])}
+          {foldDiffers(['density', 'freeArrange', 'newAtTop', 'compactNav'])}
           <DensitySection space={space} onChange={onChange} />
           <SpaceArranging space={space} onChange={onChange} />
         </Disclosure>

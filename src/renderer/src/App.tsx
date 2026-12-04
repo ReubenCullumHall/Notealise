@@ -4295,21 +4295,24 @@ export default function App(): React.JSX.Element {
   // drop it beside the spaces; that's the whole point of the hierarchy.
   const inSpace = (dir: string): string => (dir === '' ? space.folder : dir)
 
-  /** Drop a just-created note or folder at the bottom of its level, then leave
-   *  it draggable anywhere. The filesystem alone is only alphabetical, so a new
-   *  "Aardvark" would otherwise jump to the top of a folder that had never been
-   *  arranged. Re-sequencing the WHOLE level (not just stamping the newcomer) is
-   *  what makes it land last there: those siblings had no saved order at all, so
-   *  there was no number to beat. That freezes the level's current on-screen
-   *  order into the sidecar — the same trade `move()` makes for a cross-space
-   *  drop, and fine now that a hand-arranged sidebar is the default (freeArrange).
+  /** Drop a just-created note or folder at the top of its level (the space's
+   *  "New notes and folders go at the top", on by default — Pinned is its own
+   *  section above the list, so the top is just under it) or at the bottom,
+   *  then leave it draggable anywhere. The filesystem alone is only alphabetical,
+   *  so a new "Aardvark" would otherwise jump to the top of a folder that had
+   *  never been arranged. Re-sequencing the WHOLE level (not just stamping the
+   *  newcomer) is what makes it land where asked: those siblings had no saved
+   *  order at all, so there was no number to beat. That freezes the level's
+   *  current on-screen order into the sidecar — the same trade `move()` makes
+   *  for a cross-space drop. With "Mix notes and folders freely" off, folders
+   *  still sit above notes, so a new note's top is the top of the notes.
    *  Only the explicit New note / New folder actions call this; a note created by
    *  following an unwritten [[link]] is left where it lands. */
-  const placeAtBottom = async (rel: string): Promise<void> => {
+  const placeNew = async (rel: string): Promise<void> => {
     const dir = parentOf(rel)
     const fresh = await window.api.listTree()
     const siblings = dir === '' ? fresh : (findNode(fresh, dir)?.children ?? [])
-    if (siblings.length < 2) return // nothing to sit at the bottom of
+    if (siblings.length < 2) return // nothing to sit above or below
     const owner =
       settingsRef.current.spaces.find(
         (s) => s.folder === spaceFolderOf(dir, settingsRef.current.spaces)
@@ -4318,14 +4321,14 @@ export default function App(): React.JSX.Element {
     const ordered = sortSiblings(siblings, ws, owner.freeArrange)
       .map((n) => n.path)
       .filter((p) => p !== rel)
-    setWorkspace(await window.api.reorderEntries([...ordered, rel]))
+    setWorkspace(await window.api.reorderEntries(owner.newAtTop ? [rel, ...ordered] : [...ordered, rel]))
   }
 
   const newNote = (dir: string): Promise<void> =>
     run(async () => {
       const rel = await window.api.createNote(inSpace(dir))
       markCreated(rel)
-      await placeAtBottom(rel)
+      await placeNew(rel)
       await loadTree()
       await openNote(rel)
     })
@@ -4374,7 +4377,7 @@ export default function App(): React.JSX.Element {
     run(async () => {
       const rel = await window.api.createFolder(inSpace(dir))
       markCreated(rel)
-      await placeAtBottom(rel)
+      await placeNew(rel)
       await loadTree()
       // Auto-colour, if the space asks for it: a new folder comes out a colour
       // its siblings aren't already using, so a sidebar of folders reads as
