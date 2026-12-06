@@ -94,3 +94,7 @@ see), long tasks (over 50 ms: the window frozen), and for `click` CDP `Performan
 `python -X utf8 mac-scripts/run.py ../app-check/run_list_hang.py 9421 <shots>` runs a Mac check script as it is: `lab.py` stands in for
 `app-check/lab.py` (Electron path, closing, memory), files are written with LF and Meta+ keys become Control+. `LAB_EXTRA` adds Electron flags
 (`--force-device-scale-factor=1.25`). `dlg.py` answers a real Save/Open box through its own controls, so nothing is typed into Reuben's windows.
+
+**Mac scripts that start Electron themselves** (`newtop-check/check.py`, 2026-12-06) don't go through `lab.py`: copy the script,
+point its `ELECTRON` at `node_modules/electron/dist/electron.exe`, and give `NODE_OPTIONS=--require` a **forward-slash** path
+(`QUIET.as_posix()`) — a backslash path is stripped to `C:Usersrc-h0…` and the app never opens.
