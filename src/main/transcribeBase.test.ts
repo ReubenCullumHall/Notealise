@@ -2,7 +2,7 @@
 // fingerprint, never leaving a half-file behind, and Cancel / offline / a full disk each answered.
 
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync, promises as fsp } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 let userData = ''
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 
-const { BASE, baseFile, downloadBase, downloadedBasePath } = await import('./transcribeBase')
+const { BASE, baseFile, downloadBase, downloadedBasePath, downloadFailure } = await import('./transcribeBase')
 
 const body = Buffer.from('a stand-in for the Whisper Base file '.repeat(2000))
 const spec = { url: 'https://example.test/base.bin', sha256: createHash('sha256').update(body).digest('hex'), bytes: body.length }
@@ -81,6 +81,38 @@ describe('downloadBase', () => {
     expect(r).toEqual({ ok: false, reason: 'offline' })
     expect(leftovers()).toEqual([])
   })
+
+  // Bug scan 2026-12-07, item 11: every error read "Check you're online" — a disk that filled
+  // mid-download, and a finished, checked file Windows held for a moment at the rename (which was
+  // then thrown away).
+  it('tells the disk apart from the internet', () => {
+    const disk = (code: string, syscall: string): Error => Object.assign(new Error(code), { code, syscall })
+    expect(downloadFailure(disk('ENOSPC', 'write'))).toBe('no-space')
+    expect(downloadFailure(disk('EPERM', 'rename'))).toBe('failed')
+    expect(downloadFailure(disk('EACCES', 'open'))).toBe('failed')
+    expect(downloadFailure(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }))).toBe('offline')
+    expect(downloadFailure(new DOMException('aborted', 'AbortError'))).toBe('offline') // a stall
+  })
+
+  it('a rename Windows holds for a moment is tried again, and a lasting one is not "offline"', async () => {
+    const real = fsp.rename.bind(fsp)
+    let refusals = 2
+    const spy = vi.spyOn(fsp, 'rename').mockImplementation(async (a, b) => {
+      if (refusals-- > 0) throw Object.assign(new Error('EPERM'), { code: 'EPERM', syscall: 'rename' })
+      return real(a, b)
+    })
+    try {
+      const r = await downloadBase(target, new AbortController().signal, () => {}, { fetch: fakeFetch(body), freeBytes: roomy, spec })
+      expect(r).toEqual({ ok: true })
+      expect(readFileSync(target)).toEqual(body)
+      rmSync(target)
+      refusals = 99
+      const held = await downloadBase(target, new AbortController().signal, () => {}, { fetch: fakeFetch(body), freeBytes: roomy, spec })
+      expect(held).toEqual({ ok: false, reason: 'failed' })
+    } finally {
+      spy.mockRestore()
+    }
+  }, 15_000)
 
   it('a full disk: answers no-space without starting', async () => {
     const fetchSpy = vi.fn(fakeFetch(body))

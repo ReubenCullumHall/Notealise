@@ -11,7 +11,8 @@ import {
   normalizeSettings,
   normalizeThemeCache,
   settingsFromThemeCache,
-  type ThemeCache
+  type ThemeCache,
+  withUnknownKeys
 } from '../shared/settings'
 
 // Settings persistence. The source of truth is <vault>/.mdnotes/settings.json
@@ -60,7 +61,12 @@ async function readHeld(p: string): Promise<string> {
  *  file that EXISTS but still can't be read then stops the save — answering the
  *  defaults there wrote them over every space's look (bug scan 2026-11-19,
  *  item 7). On a plain read the defaults are shown, as before. */
-async function readSettingsFrom(root: string | null, forWrite = false): Promise<AppSettings> {
+async function readSettingsFrom(
+  root: string | null,
+  forWrite = false,
+  onHeld?: () => void,
+  onRaw?: (raw: unknown) => void
+): Promise<AppSettings> {
   const p = settingsPathFor(root)
   if (p) {
     let raw: string | null = null
@@ -68,12 +74,17 @@ async function readSettingsFrom(root: string | null, forWrite = false): Promise<
       raw = await readHeld(p)
     } catch (e) {
       // No file yet — fall through to cache/defaults.
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT' && forWrite) throw e
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        if (forWrite) throw e
+        onHeld?.()
+      }
     }
     if (raw !== null) {
       try {
         if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1) // tolerate a UTF-8 BOM
-        return normalizeSettings(JSON.parse(raw))
+        const parsed: unknown = JSON.parse(raw)
+        onRaw?.(parsed)
+        return normalizeSettings(parsed)
       } catch {
         // A file that EXISTS and won't parse (cut off by a crash or a sync
         // mid-write) is about to be overwritten by the first save, so keep a copy
@@ -89,8 +100,37 @@ async function readSettingsFrom(root: string | null, forWrite = false): Promise<
 /** Full settings for the active vault. With no vault (or no file yet) this
  *  reflects the userData theme/density cache so the picker matches last use. */
 export async function getSettings(): Promise<AppSettings> {
+  return readForVault(() => {})
+}
+
+/** The vault whose window was handed stand-in settings because its settings.json EXISTS but
+ *  couldn't be read (OneDrive or antivirus holding it past the retries, a cloud copy not
+ *  downloaded yet). Every save there is refused until the window has read the real file:
+ *  anything it sends meanwhile was worked out from the stand-ins, and the first one — the
+ *  launch binding the spaces to their folders — wrote the default look over every space
+ *  (bug scan 2026-12-07, item 3). */
+let heldRoot: string | null = null
+
+/** The window's read (the getSettings channel): as getSettings, and it is what marks a vault
+ *  as held — or clears it, once the window has the real file. Main's own reads never clear
+ *  it: only the window can stop working from the stand-ins. */
+export async function getSettingsForWindow(): Promise<AppSettings> {
   const root = getVaultRoot()
-  const s = await readSettingsFrom(root)
+  let held = false
+  const s = await readForVault(() => (held = true))
+  if (held) heldRoot = root
+  else if (heldRoot === root) heldRoot = null
+  return s
+}
+
+/** Whether the window is showing stand-in settings for the open vault (see heldRoot). */
+export function settingsHeld(): boolean {
+  return heldRoot !== null && heldRoot === getVaultRoot()
+}
+
+async function readForVault(onHeld: () => void): Promise<AppSettings> {
+  const root = getVaultRoot()
+  const s = await readSettingsFrom(root, false, onHeld)
   // Earlier versions follow the open vault's choice (noteVersions.ts keeps them).
   if (root === getVaultRoot()) setVersionCadence(versionEveryMs(s.versionEvery))
   return s
@@ -128,7 +168,12 @@ async function applyWrite(root: string | null, partial: Partial<AppSettings>): P
   // would read the OLD vault's settings and save them into the NEW vault's
   // settings.json — handing it the previous vault's `spaces` list, so the
   // sidebar shows spaces that don't exist there.
-  const current = await readSettingsFrom(root, true)
+  if (heldRoot !== null && heldRoot === root) {
+    throw new Error("Your settings couldn't be read yet (another program has the file open), so nothing was changed.")
+  }
+  // The file as it was read, for the settings a newer copy of the app added (withUnknownKeys).
+  let raw: unknown = null
+  const current = await readSettingsFrom(root, true, undefined, (r) => (raw = r))
   const next = normalizeSettings({ ...current, ...partial })
   if (root === getVaultRoot()) setVersionCadence(versionEveryMs(next.versionEvery))
   const p = settingsPathFor(root)
@@ -137,7 +182,8 @@ async function applyWrite(root: string | null, partial: Partial<AppSettings>): P
     // Temp file + rename, like workspace.json: written in place, a crash or a
     // sync client mid-write left a cut-off file that the next launch couldn't read.
     const tmp = path.join(path.dirname(p), `.${SETTINGS_FILE}.${randomBytes(6).toString('hex')}.tmp`)
-    await fs.writeFile(tmp, JSON.stringify(next, null, 2), 'utf8')
+    // Settings a newer copy of the app added are written back as they were.
+    await fs.writeFile(tmp, JSON.stringify(withUnknownKeys(next, raw), null, 2), 'utf8')
     await renameWithRetry(tmp, p)
   }
   // The cache mirrors the ACTIVE space — that's what the user will see next

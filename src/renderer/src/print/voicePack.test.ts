@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mediaUrl } from '../../../shared/mediaUrl'
 import { AWKWARD_NAMES } from '../../../shared/awkwardNames'
-import { LARGE_FILE_BYTES, packedBytes, sizeFromMediaUrl, sizeWords, webMime } from './voicePack'
+import { LARGE_FILE_BYTES, packedBytes, sizeFromMediaUrl, sizeWords, webMime, recordingsThatFit, PACK_MAX_BYTES } from './voicePack'
+import { PRINT_MAX_BYTES } from '../../../shared/printNote'
 
 describe('webMime', () => {
   it('plays what browsers play, and nothing else', () => {
@@ -42,5 +43,24 @@ describe('sizes', () => {
   it('says the size in plain words', () => {
     expect(sizeWords(48.4 * 1024 * 1024)).toBe('about 48 MB')
     expect(sizeWords(300 * 1024)).toBe('under 1 MB')
+  })
+})
+
+// Bug scan 2026-12-07, item 13: a note with a 15-minute WAV was offered as "may be too big to
+// email" and then refused on Save — nothing saved. A recording past the limit stays a label.
+describe('recordingsThatFit', () => {
+  const MB = 1024 * 1024
+  it('a WAV that would pass the one-file limit stays a label; the rest still go in', () => {
+    const wav = packedBytes(150 * MB)
+    expect(recordingsThatFit([packedBytes(10 * MB), wav, packedBytes(5 * MB)], 1000)).toEqual([true, false, true])
+  })
+  it('the limit leaves room under what main refuses (page and styles together)', () => {
+    expect(PACK_MAX_BYTES).toBeLessThan(PRINT_MAX_BYTES)
+    expect(recordingsThatFit([PACK_MAX_BYTES - 1000], 1000)).toEqual([true])
+    expect(recordingsThatFit([PACK_MAX_BYTES - 999], 1000)).toEqual([false])
+  })
+  it('four hour-long recordings of the app’s own (64 kbps) still all fit', () => {
+    const hour = packedBytes((64_000 / 8) * 3600)
+    expect(recordingsThatFit([hour, hour, hour, hour], 50_000)).toEqual([true, true, true, true])
   })
 })

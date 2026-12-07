@@ -202,7 +202,11 @@ export async function buildBody(text: string, notePath: string, jump?: Jumps): P
       }
       const kind = kindForFilename(rel)
       if (kind !== 'image') {
-        img.replaceWith(standIn(kind, rel, kind === 'audio' ? (img.getAttribute('alt') ?? '') : ''))
+        const label = standIn(kind, rel, kind === 'audio' ? (img.getAttribute('alt') ?? '') : '')
+        // An imported voice note is written ![](memo.m4a): it carries its recording too, as the
+        // <audio> ones above do, so a web page gives it a player (bug scan 2026-12-07, item 12).
+        if (kind === 'audio') label.setAttribute('data-voice', rel)
+        img.replaceWith(label)
         return
       }
       const url = await pictureDataUrl(rel)

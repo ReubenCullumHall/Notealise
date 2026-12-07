@@ -291,6 +291,7 @@ const api: VaultApi = {
   },
 
   getSettings: async () => normalizeSettings(store.settings),
+  settingsHeld: async () => false,
   setSettings: async (partial) => {
     const next = normalizeSettings({ ...(normalizeSettings(store.settings) as object), ...partial })
     store.settings = next as unknown as AppSettings

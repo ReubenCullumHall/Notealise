@@ -169,14 +169,18 @@ function paragraphStyles(page: DocxPage): IParagraphStyleOptions[] {
   return out
 }
 
-/** The list styles: one bulleted, and one numbered per start number a list in the note uses. */
+/** The list styles: one bulleted, and one numbered per start number a list in the note uses.
+ *  Every numbered level counts 1, 2, 3 from the list's own start, as the note, the PDF and the
+ *  web page show it — a list inside a list is its own list here (its own `instance`, one level
+ *  each), so its start goes on whatever level it sits at. It read a., b. from 1 whatever the
+ *  note said until bug scan 2026-12-07, item 16. */
 const BULLETS = ['•', '◦', '▪']
 function listLevels(ordered: boolean, start: number): ILevelsOptions[] {
   return Array.from({ length: 9 }, (_, level) => ({
     level,
-    format: ordered ? [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN][level % 3] : LevelFormat.BULLET,
+    format: ordered ? LevelFormat.DECIMAL : LevelFormat.BULLET,
     text: ordered ? `%${level + 1}.` : BULLETS[level % 3],
-    start: level === 0 ? start : 1,
+    start: ordered ? start : 1,
     alignment: AlignmentType.LEFT,
     style: { paragraph: { indent: { left: 360 * (level + 1), hanging: 260 } } }
   }))

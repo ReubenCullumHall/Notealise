@@ -15,7 +15,7 @@ import type { VaultZipResult } from '../shared/vaultZip'
 import { printNote, previewPrint } from './printNote'
 import type { PrintNoteRequest } from '../shared/printNote'
 import { ensureMdnotes } from './mdnotes'
-import { getSettings, readThemeCacheSync, setSettings } from './settings'
+import { getSettings, getSettingsForWindow, readThemeCacheSync, setSettings, settingsHeld } from './settings'
 import {
   deletePreset,
   exportPresets,
@@ -369,7 +369,8 @@ export function registerIpc(window: BrowserWindow): void {
       : []
   )
 
-  ipcMain.handle(CH.getSettings, () => getSettings())
+  ipcMain.handle(CH.getSettings, () => getSettingsForWindow())
+  ipcMain.handle(CH.settingsHeld, () => settingsHeld())
   ipcMain.handle(CH.setSettings, (_e, partial: Partial<AppSettings>) => setSettings(partial))
 
   ipcMain.handle(CH.listPresets, () => listPresets())

@@ -447,6 +447,13 @@ export function SaveAs({ path, mode, readText, prepareFolder, format: format0, l
                   ` ${note.folder.unread.join(', ')} couldn't be read, so ${note.folder.unread.length === 1 ? 'it is' : 'they are'} left out.`}
               </p>
             )}
+            {webFor && !!web?.tooBig && (
+              <p className="saveas-aside">
+                {web.tooBig === 1
+                  ? "One recording is too big to fit in the file, so it shows as a label with its name."
+                  : `${web.tooBig} recordings are too big to fit in the file, so they show as labels with their names.`}
+              </p>
+            )}
             {webFor
               ? web?.hasStandIns && (
                   <p className="saveas-aside">Videos can't go in a web page, so each one shows as a label with its name.</p>

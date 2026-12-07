@@ -101,10 +101,37 @@ function textOf(bytes: Buffer): { text: string; cut: boolean; utf8: boolean } {
   return { text: cut ? text.slice(0, TEXT_MAX_CHARS) : text, cut, utf8 }
 }
 
+/** The separator the first row uses: whichever of `,` `;` and tab it has most of OUTSIDE
+ *  quotes. A quoted comma in a `;` file ("Müller, Hans";Berlin — European Excel) counted
+ *  until bug scan 2026-12-07 (item 2): the file read as one column, and any edit wrote
+ *  every quoted row back as one cell. The row ends at a line break outside quotes. */
 function separatorOf(text: string): string {
-  const firstLine = text.slice(0, text.search(/\r?\n|$/))
-  const counts = [',', ';', '\t'].map((s) => [s, firstLine.split(s).length] as const)
-  return counts.reduce((a, b) => (b[1] > a[1] ? b : a))[0]
+  const counts = new Map<string, number>([[',', 0], [';', 0], ['\t', 0]])
+  // Read as csvSheet reads: a quote opens only at a cell's start (the " in 5" disk is a
+  // plain character), and a doubled "" inside quotes is one quote.
+  let quoted = false
+  let atStart = true
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') i++
+        else quoted = false
+      }
+      continue
+    }
+    if (ch === '\n' || ch === '\r') break
+    if (ch === '"' && atStart) {
+      quoted = true
+      atStart = false
+    } else if (counts.has(ch)) {
+      counts.set(ch, counts.get(ch)! + 1)
+      atStart = true
+    } else atStart = false
+  }
+  let best = ','
+  for (const [sep, n] of counts) if (n > counts.get(best)!) best = sep
+  return best
 }
 
 export function csvShape(text: string): CsvShape {

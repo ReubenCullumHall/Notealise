@@ -36,6 +36,8 @@ export const ZIP_MAX_BYTES = 4_000_000_000
 export const ZIP_MAX_ENTRIES = 65_000
 
 const LEFT_OUT_DIRS = [TRASH_DIR, RECOVERY_DIR, VERSIONS_DIR].map((d) => d.toLowerCase())
+/** The organising file, copied without the Bin's and Recovery's lists (workspaceForCopy). */
+const WORKSPACE_REL = '.mdnotes/workspace.json'
 
 /** The computer's own files, never the person's. */
 function isLitter(name: string): boolean {
@@ -134,6 +136,21 @@ function lazyFile(abs: string): Readable {
   )
 }
 
+/** The copy's workspace.json: everything kept (order, pins, where archived notes came from)
+ *  except the Bin's and Recovery's lists — their files are left out of the zip (LEFT_OUT_DIRS),
+ *  so the unzipped copy showed "Bin · 1 item" that Put back could never restore (bug scan
+ *  2026-12-07, item 10). A file that won't read as JSON goes in as it is. */
+export function workspaceForCopy(raw: Buffer): Buffer {
+  try {
+    const text = raw.toString('utf8').replace(/^\uFEFF/, '')
+    const ws = JSON.parse(text) as unknown
+    if (!ws || typeof ws !== 'object' || Array.isArray(ws)) return raw
+    return Buffer.from(JSON.stringify({ ...(ws as Record<string, unknown>), trash: [], recovery: [] }, null, 2), 'utf8')
+  } catch {
+    return raw
+  }
+}
+
 /** Is `target` (a path about to be written) inside the vault? Both sides are
  *  resolved through links first, and compared by segment (CLAUDE.md, rule 7). */
 export async function isInsideVault(root: string, target: string): Promise<boolean> {
@@ -161,6 +178,8 @@ export async function writeVaultZip(
     const name = `${top}/${e.rel}`
     if (e.dir) {
       zip.file(name, null, { dir: true, date: e.mtime })
+    } else if (e.rel.toLowerCase() === WORKSPACE_REL) {
+      zip.file(name, workspaceForCopy(await fs.readFile(e.abs)), { binary: true, date: e.mtime })
     } else {
       const ext = path.extname(e.rel).slice(1).toLowerCase()
       zip.file(name, lazyFile(e.abs), {

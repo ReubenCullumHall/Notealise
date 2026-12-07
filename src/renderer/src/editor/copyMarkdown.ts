@@ -1,6 +1,7 @@
 import type { EditorState } from '@codemirror/state'
 import { syntaxTree } from '@codemirror/language'
 import { markPairs } from './markPairs'
+import { fencedMathBlocks } from './blockMath'
 
 // What a selection says, as markdown that stands on its own — the first half of
 // copying with formatting (richCopy.ts turns it into the HTML other apps read).
@@ -155,8 +156,10 @@ function rangeMarkdown(state: EditorState, start: number, end: number): string {
       const fence = doc.lineAt(n.from)
       if (doc.lineAt(from).number > fence.number) head = fence.text.trimStart() + '\n' + head
       else from = n.from
-      const last = doc.lineAt(n.to)
-      if (to < last.from) tail = tail + '\n' + last.text.trimStart()
+      // Closed with the opening fence's own marks — the block's last line is not a fence when
+      // the block was never closed, and that line was copied in its place (bug scan 2026-12-07).
+      const close = closingFence(state, n)
+      if (!close || to < close.from) tail = tail + '\n' + fenceMarks(fence.text)
       break
     }
     if (n.name === 'Table' && from > n.from) {
@@ -178,7 +181,83 @@ function rangeMarkdown(state: EditorState, start: number, end: number): string {
     }
   }
 
+  // A code block the selection ENDS inside of (and starts before): closed, or everything under
+  // the paste turned into code (bug scan 2026-12-07, item 7).
+  for (let n: ReturnType<typeof tree.resolveInner> | null = tree.resolveInner(to, -1); n; n = n.parent) {
+    if (n.name === 'FencedCode') {
+      if (from < n.from && to > n.from) {
+        const close = closingFence(state, n)
+        if (!close || to < close.from) tail = tail + '\n' + fenceMarks(doc.lineAt(n.from).text)
+      }
+      break
+    }
+  }
+
+  // A `$$` block cut by an edge gets its other `$$`, or it pairs with the next one in the
+  // note it is pasted into (item 8).
+  // Only when the copy really holds one of the two: a selection that merely touches the block
+  // (ends at the start of its first line, starts at the end of its last) holds neither.
+  for (const m of fencedMathBlocks(doc)) {
+    const o = doc.line(m.open)
+    const c = doc.line(m.close)
+    if (from > o.from && from <= c.from && to >= c.to) head = '$$\n' + head
+    if (from <= o.from && to >= o.to && to < c.to) tail = tail + '\n$$'
+  }
+
+  // A toggle (or a transcript's fold) cut by an edge: its hidden `<details>` lines came along
+  // unpaired — the title line showed as raw text, and a lone `</details>` closed the toggle it
+  // was pasted into early (item 8). An edge in the title line takes the whole line; a toggle
+  // the copy starts inside gets its title line back, one it ends inside gets its end.
+  const folds = foldLines(state)
+  for (const f of folds) {
+    const open = doc.line(f.open)
+    // only an edge that crosses out of the title line: words picked from inside a title stay words
+    if (from > open.from && from <= open.to && to > open.to) from = open.from
+    if (to > open.from && to < open.to && from < open.from) to = open.to
+  }
+  const startsIn = folds.filter((f) => doc.line(f.open).to < from && f.end !== null && doc.line(f.end).from >= from && doc.line(f.end).from < to)
+  const endsIn = folds.filter((f) => doc.line(f.open).from >= from && doc.line(f.open).from < to && (f.end === null || doc.line(f.end).from >= to))
+  head = startsIn.map((f) => doc.line(f.open).text + '\n\n').join('') + head
+  tail = tail + endsIn.map(() => '\n\n</details>').join('')
+
   return head + doc.sliceString(from, to) + tail
+}
+
+/** The run of ``` or ~~~ a fence line starts with. */
+function fenceMarks(line: string): string {
+  return /^\s*(`{3,}|~{3,})/.exec(line)?.[1] ?? '```'
+}
+
+/** A code block's closing fence line, or null when it was never closed. */
+function closingFence(state: EditorState, block: { from: number; to: number }): { from: number } | null {
+  const doc = state.doc
+  const first = doc.lineAt(block.from)
+  const last = doc.lineAt(block.to)
+  if (last.number === first.number) return null
+  const marks = fenceMarks(first.text)
+  const close = /^\s*(`{3,}|~{3,})\s*$/.exec(last.text)
+  return close && close[1][0] === marks[0] && close[1].length >= marks.length ? last : null
+}
+
+/** Every `<details>` fold — a toggle or a transcript — as the line numbers of its opening line
+ *  and its `</details>` (null when it never ends), paired as toggleModel.ts findToggles pairs them. */
+function foldLines(state: EditorState): { open: number; end: number | null }[] {
+  const doc = state.doc
+  const out: { open: number; end: number | null }[] = []
+  const stack: { open: number; end: number | null }[] = []
+  const cur = syntaxTree(state).cursor()
+  if (!cur.firstChild()) return out
+  do {
+    if (cur.name === 'ToggleSummary' || cur.name === 'TranscriptOpen') {
+      const f: { open: number; end: number | null } = { open: doc.lineAt(cur.from).number, end: null }
+      stack.push(f)
+      out.push(f)
+    } else if (cur.name === 'ToggleEnd') {
+      const f = stack.pop()
+      if (f) f.end = doc.lineAt(cur.from).number
+    }
+  } while (cur.nextSibling())
+  return out
 }
 
 /** Indented lines shifted left together, so a nested list item copied on its own

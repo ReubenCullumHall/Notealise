@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
+import { renameWithRetry } from './vault'
 
 export const BASE = {
   file: 'ggml-base-q5_1.bin',
@@ -98,16 +99,29 @@ export async function downloadBase(
     await fh.close()
     fh = null
     if (received !== spec.bytes || hash.digest('hex') !== spec.sha256) return { ok: false, reason: 'failed' }
-    await fs.rename(part, target)
+    // Through the retries every rename here takes: Windows Defender or a sync app can hold a
+    // brand-new file for a moment, and a plain rename then threw away a whole checked download.
+    // Its last refusal is a plain message, not the disk's own error: answered here.
+    if (!(await renameWithRetry(part, target).then(() => true, () => false))) return { ok: false, reason: 'failed' }
     return { ok: true }
-  } catch {
-    return { ok: false, reason: signal.aborted ? 'cancelled' : 'offline' }
+  } catch (e) {
+    return { ok: false, reason: signal.aborted ? 'cancelled' : downloadFailure(e) }
   } finally {
     if (stall) clearTimeout(stall)
     signal.removeEventListener('abort', stop)
     await fh?.close().catch(() => {})
     await fs.rm(part, { force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
   }
+}
+
+/** Why a download stopped, for the message: the disk's own errors (they name the call that
+ *  failed — `syscall`) are not the internet's. A full disk read "Check you're online" until bug
+ *  scan 2026-12-07, item 11. A stalled or dropped connection has no `syscall`: offline. */
+export function downloadFailure(e: unknown): 'offline' | 'no-space' | 'failed' {
+  const err = e as NodeJS.ErrnoException | null
+  if (err?.code === 'ENOSPC') return 'no-space'
+  if (err && typeof err === 'object' && 'syscall' in err) return 'failed'
+  return 'offline'
 }
 
 async function freeBytes(dir: string): Promise<number | null> {

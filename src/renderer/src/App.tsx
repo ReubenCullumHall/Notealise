@@ -42,6 +42,7 @@ import { chartNoteChanged, chartTabTitle, forgetChartTab, makeChartTab, openTabF
 import { placeNotice } from './noticePlace'
 import { addRecovered, flushRecordings, forgetWaitingRecordings, recorderStatus, recordingsPending, voiceNoteMoved } from './editor/voiceRecorder'
 import { deckNoteMoved, ejectDeck } from './editor/voicePlayer'
+import { transcribeNoteMoved } from './editor/transcribeUi'
 import { noteLayoutChange, notePaneChange } from './tabs/stripMotion'
 import { TabStrip } from './tabs/TabStrip'
 import { Island } from './tabs/TabIsland'
@@ -79,6 +80,7 @@ import {
   splitAt,
   splitBlank,
   splitWith,
+  chartBesideNote,
   nudgePane,
   moveWithinSplit,
   takeOutOfSplit,
@@ -830,9 +832,20 @@ export default function App(): React.JSX.Element {
    *  would file the OLD vault's spaces under the NEW vault's name. Passing the
    *  vault in rather than reading it from state is what keeps the pair honest. */
   const settingsVault = useRef<string | null>(null)
+  /** The vault whose settings.json couldn't be read when the window asked (loadSettings). */
+  const [settingsHeldFor, setSettingsHeldFor] = useState<string | null>(null)
+  /** The same, read at once (syncSpaces runs inside the same pass that loaded the settings). */
+  const settingsHeldRef = useRef(false)
   const loadSettings = useCallback(async (forVault: string | null): Promise<AppSettings> => {
     const s = await window.api.getSettings()
-    settingsVault.current = forVault
+    // The file is there but couldn't be read: these are stand-ins. Main refuses every save
+    // until it can be read, and nothing is mirrored into the preset library from them
+    // (settingsVault stays unset); the effect beside `settingsHeldFor` tries again
+    // (bug scan 2026-12-07, item 3).
+    const held = !!forVault && (await window.api.settingsHeld())
+    settingsVault.current = held ? null : forVault
+    settingsHeldRef.current = held
+    setSettingsHeldFor(held ? forVault : null)
     setSettings(s)
     applySettings(s)
     return s
@@ -967,6 +980,9 @@ export default function App(): React.JSX.Element {
       deckNoteMoved(oldPath, newRel)
       // ...and a recording running in it, or waiting to be added to it.
       voiceNoteMoved(oldPath, newRel)
+      // ...and a transcription running for it, or words waiting to go in. Never wired
+      // until bug scan 2026-12-07 (item 4): the words were parked under the old name.
+      transcribeNoteMoved(oldPath, newRel)
       // A tab open in a space that ISN'T on screen right now lives in
       // spaceTabs' stash (see its declaration), not in layoutRef — the line
       // above never reaches it. Repath every stashed space too, or switching
@@ -989,6 +1005,10 @@ export default function App(): React.JSX.Element {
       for (const p of [...docsRef.current.keys()]) if (inside(p)) docsRef.current.delete(p)
       forgetDocEditsUnder(roots)
       applyLayout(closeUnder(layoutRef.current, roots))
+      // ...and from every other space's tabs (closeTabsUnder does the same for a move). A loose
+      // note binned from another space stayed in this one's strip, reopened empty, and typing
+      // in it made the note again beside the one in the Bin (bug scan 2026-12-07, item 5).
+      for (const [folder, stashed] of spaceTabs.current) spaceTabs.current.set(folder, closeUnder(stashed, roots))
     },
     [applyLayout]
   )
@@ -1038,6 +1058,9 @@ export default function App(): React.JSX.Element {
   // provokes sees a bound space and takes the normal no-op path.
   const syncSpaces = useCallback(
     async (t: TreeNode[], current: AppSettings): Promise<void> => {
+      // Never on stand-in settings: binding the default space to the real folders wrote the
+      // default look over every space (bug scan 2026-12-07, item 3). Main refuses it anyway.
+      if (settingsHeldRef.current) return
       const folders = t.filter((n) => n.type === 'dir').map((n) => n.path)
       const reconciled = reconcileSpaces(current, folders)
       const merged = reconciled ? { ...current, ...reconciled } : current
@@ -1826,7 +1849,7 @@ export default function App(): React.JSX.Element {
   const chartBeside = useCallback(
     (tab: string): void => {
       const note = chartTabNote(tab)
-      const next = splitWith(layoutRef.current, note, tab)
+      const next = chartBesideNote(layoutRef.current, note, tab)
       if (next === layoutRef.current) {
         flash('There’s no room for another column.')
         return
@@ -2500,6 +2523,37 @@ export default function App(): React.JSX.Element {
     },
     [applyLayout]
   )
+
+  // The vault's settings.json couldn't be read (loadSettings): say so once, and read it again
+  // every couple of seconds. Once it reads, the real looks are on screen, the spaces are bound to
+  // their folders as a launch would, and — if nothing has been opened meanwhile — the last
+  // session's tabs come back (bug scan 2026-12-07, item 3).
+  useEffect(() => {
+    if (!settingsHeldFor) return
+    flash("Your settings file is busy — another program, like OneDrive, has it open. Your spaces' looks come back as soon as it can be read.")
+    const forVault = settingsHeldFor
+    let busy = false // one read at a time, however slow
+    const t = setInterval(() => {
+      if (busy || vaultNow.current !== forVault) return
+      busy = true
+      void (async () => {
+        try {
+          const s = await loadSettings(forVault)
+          if (settingsHeldRef.current) return
+          clearInterval(t)
+          // The read above ends this effect (settingsHeldFor goes back to null); what follows
+          // still runs, for this vault only.
+          if (vaultNow.current !== forVault) return
+          const tree = await loadTree()
+          await syncSpaces(tree, s)
+          if (layoutRef.current.tabs.length === 0) restoreSession(tree, s) // as the launch does
+        } finally {
+          busy = false
+        }
+      })()
+    }, 2000)
+    return () => clearInterval(t)
+  }, [settingsHeldFor, flash, loadSettings, loadTree, syncSpaces, restoreSession])
 
   // initial load: open the saved vault, or fall through to the picker.
   useEffect(() => {

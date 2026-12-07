@@ -254,6 +254,34 @@ describe('small pieces', () => {
       ['x"y', 'z']
     ])
   })
+
+  // Bug scan 2026-12-07, item 2: commas inside quotes counted, so a European Excel `;` file
+  // read as one column and an edit merged every quoted row into one cell.
+  it('a `;` CSV whose first row has a quoted comma keeps its columns, and an edit keeps them', () => {
+    const t = '"Müller, Hans";Berlin\n"Smith, Jo";London\nLee;Leeds\n'
+    expect(csvShape(t).sep).toBe(';')
+    const rows = csvSheet(t).rows
+    expect(rows[0]).toEqual(['Müller, Hans', 'Berlin'])
+    rows.push(['New', 'York'])
+    // the first row keeps its quotes; later rows are written as the writer always wrote them
+    expect(csvText(rows, csvShape(t))).toBe('"Müller, Hans";Berlin\nSmith, Jo;London\nLee;Leeds\nNew;York\n')
+    expect(csvSheet(csvText(rows, csvShape(t))).rows).toEqual(rows)
+  })
+
+  it('written back, a first row holding another separator is quoted, so the file reads the same next time', () => {
+    const shape = { sep: ';', endsWithBreak: true }
+    const out = csvText([['Müller, Hans', 'Berlin'], ['Lee, Jo', 'Leeds']], shape)
+    expect(out).toBe('"Müller, Hans";Berlin\nLee, Jo;Leeds\n') // only the first row needs it
+    expect(csvShape(out).sep).toBe(';')
+    expect(csvSheet(out).rows).toEqual([['Müller, Hans', 'Berlin'], ['Lee, Jo', 'Leeds']])
+  })
+
+  it('the separator ignores a line break inside quotes and a doubled quote, and ties go to the comma', () => {
+    expect(csvShape('"a;\nb";"c""d";e,f\n1;2;3').sep).toBe(';')
+    expect(csvShape('5" disk;x,y\n').sep).toBe(',') // one each: the comma, as before
+    expect(csvShape('a,b,c\n1;2;3;4;5').sep).toBe(',') // only the first row decides
+    expect(csvShape('').sep).toBe(',')
+  })
 })
 
 // Security test, 2026-11-27: a zip's declared sizes can lie, and jszip unpacked a lying entry whole before refusing

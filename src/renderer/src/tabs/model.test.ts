@@ -34,7 +34,8 @@ import {
   addBackgroundTab,
   showTab,
   newBlankTab,
-  type TabLayout
+  type TabLayout,
+  chartBesideNote
 } from './model'
 
 /** Build a layout the way the app would: open each note in turn. */
@@ -1108,5 +1109,45 @@ describe('splitWith — two tabs off screen, a split on screen', () => {
   it('with one note on screen it is unchanged: the target takes the screen, the dragged beside it', () => {
     const l: TabLayout = { tabs: ['A', 'T', 'D'], panes: ['A'], focus: 0 }
     expect(splitWith(l, 'T', 'D').panes).toEqual(['T', 'D'])
+  })
+})
+
+// Bug scan 2026-12-07, item 14: a chart opened from a note in a split sets the split aside; its
+// Split button then pulled the note out of it and left the other note loose. Reuben: it brings
+// the split back with the chart beside it.
+describe('a split you stepped out of comes back whole', () => {
+  const N = 'Biology/Cells.md'
+  const X = 'Biology/Notes.md'
+  const C = `${N}::chart/0`
+  it('a chart tab’s Split brings the split back with the chart on its right', () => {
+    let l: TabLayout = { tabs: [N, X], panes: [N, X], focus: 0 }
+    l = showTab(l, C) // opening the chart from Cells sets Cells | Notes aside
+    expect(l.parked?.[0].panes).toEqual([N, X])
+    const next = chartBesideNote(l, N, C)
+    expect(next.panes).toEqual([N, X, C])
+    expect(next.focus).toBe(2)
+    expect(next.parked ?? []).toEqual([])
+    expect(next.tabs).toEqual(expect.arrayContaining([N, X, C]))
+  })
+  it('the split’s own order and widths are kept; Notes | Cells gets the chart on the right too', () => {
+    let l: TabLayout = { tabs: [X, N], panes: [X, N], focus: 1, sizes: [0.3, 0.7] }
+    l = showTab(l, C)
+    const next = chartBesideNote(l, N, C)
+    expect(next.panes).toEqual([X, N, C])
+    expect(next.sizes?.length ?? 3).toBe(3)
+  })
+  it('a set-aside split of three has no room: refused, nothing moves', () => {
+    const l: TabLayout = { tabs: [N, X, 'C.md', C], panes: [C], focus: 0, parked: [{ panes: [N, X, 'C.md'], focus: 0 }] }
+    expect(chartBesideNote(l, N, C)).toBe(l)
+  })
+  it('a chart whose note is on screen still goes beside it, as before', () => {
+    const l: TabLayout = { tabs: [N, C], panes: [C], focus: 0 }
+    expect(chartBesideNote(l, N, C).panes).toEqual([N, C])
+  })
+  it('Alt+click a link to a note in a set-aside split brings that split back', () => {
+    const l: TabLayout = { tabs: ['A.md', N, X], panes: ['A.md'], focus: 0, parked: [{ panes: [N, X], focus: 1 }] }
+    const next = openBesideLayout(l, N)
+    expect(next.panes).toEqual([N, X])
+    expect(next.panes[next.focus]).toBe(N)
   })
 })

@@ -305,7 +305,9 @@ export function openTab(l: TabLayout, path: string): TabLayout {
  *  the next column moved it over yours and closed a column (bug scan 2026-11-19,
  *  item 11). At the column limit it replaces the focused note instead. */
 export function openBesideLayout(l: TabLayout, path: string): TabLayout {
-  if (l.panes.includes(path)) return openTab(l, path)
+  // A note in a split you stepped out of brings that split back, as going to it does: pulling
+  // it out beside you left the other note of the split loose (bug scan 2026-12-07, item 14).
+  if (l.panes.includes(path) || parkedIndex(l, path) !== -1) return openTab(l, path)
   return l.panes.length >= MAX_PANES ? showInPane(l, path, l.focus) : splitAt(l, path, l.focus + 1)
 }
 
@@ -619,6 +621,19 @@ export function splitWith(l: TabLayout, target: string, dragged: string): TabLay
   if (at === -1) return l
   const next = splitAt(shown, dragged, at + 1)
   return next === shown ? l : next
+}
+
+/** A chart tab's Split: the chart beside its note. When the note is in a split you stepped
+ *  out of (opening the chart from it set that split aside), the split comes back as you left it
+ *  with the chart beside it on the right (Reuben, 2026-12-07). `splitWith` pulled the note out of
+ *  it and left the split's other note loose (bug scan 2026-12-07, item 14). Refused — `l` back —
+ *  when the split already fills the screen. */
+export function chartBesideNote(l: TabLayout, note: string, chart: string): TabLayout {
+  const at = l.panes.includes(note) ? -1 : parkedIndex(l, note)
+  if (at === -1) return splitWith(l, note, chart)
+  const back = restoreSplit(l, at, note)
+  const next = splitAt(back, chart, back.panes.length)
+  return next === back ? l : next
 }
 
 /** Open a new EMPTY column beside the focused one — the split button and

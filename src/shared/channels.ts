@@ -34,6 +34,7 @@ export const CH = {
   /** renderer -> main: read/write appearance settings (.mdnotes/settings.json) */
   getSettings: 'settings:get',
   setSettings: 'settings:set',
+  settingsHeld: 'settings:held',
   /** renderer(preload) -> main, SYNCHRONOUS: cached theme/density for pre-paint */
   settingsCache: 'settings:cache',
   /** renderer -> main: the space-preset library (see shared/presets.ts). It

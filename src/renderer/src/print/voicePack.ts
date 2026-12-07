@@ -19,6 +19,8 @@
 // Measured 2026-11-26, Chrome for Testing: an hour of 64 kbps sound packed into one page
 // (40 MB) opened in about 2 s and played from its last seconds. Safari and Firefox not tried.
 
+import { PRINT_MAX_BYTES } from '../../../shared/printNote'
+
 /** Kinds of recording a browser plays. Anything else (.caf, .amr, .wma, .aif…) keeps
  *  just its label: a player that can't play is worse than none. */
 const WEB_MIME: Record<string, string> = {
@@ -65,6 +67,26 @@ export interface WebBody {
   bytes: number
   /** a video, a web picture or a recording that can't play is still only a label */
   hasStandIns: boolean
+  /** voice notes left as a label because packing them would pass the most one file can hold */
+  tooBig: number
+}
+
+/** The most the page with its packed recordings may come to: the one-file limit main enforces
+ *  (shared/printNote.ts PRINT_MAX_BYTES, on the page and its styles together — the styles are a few
+ *  KB; fonts are added after that check), less 1 MB to spare. A
+ *  15-minute WAV (~200 MB packed) was offered with "may be too big to email", then refused on
+ *  Save with nothing saved (bug scan 2026-12-07, item 13). */
+export const PACK_MAX_BYTES = PRINT_MAX_BYTES - 1024 * 1024
+
+/** Which recordings, in the note's order, still fit when packed. One that doesn't fit is
+ *  passed over and later, smaller ones still go in. */
+export function recordingsThatFit(packedSizes: number[], pageBytes: number, limit = PACK_MAX_BYTES): boolean[] {
+  let total = pageBytes
+  return packedSizes.map((n) => {
+    if (total + n > limit) return false
+    total += n
+    return true
+  })
 }
 
 const PLAYER_ATTR = 'data-pack'
@@ -73,33 +95,44 @@ const PLAYER_ATTR = 'data-pack'
 export async function webBodyOf(paperBody: string): Promise<WebBody> {
   const tpl = document.createElement('template')
   tpl.innerHTML = paperBody
-  let recordings = 0
-  await Promise.all(
+  const found = await Promise.all(
     Array.from(tpl.content.querySelectorAll<HTMLElement>('.media-note[data-voice]')).map(async (label) => {
       const rel = label.getAttribute('data-voice') ?? ''
       label.removeAttribute('data-voice')
-      if (!webMime(rel)) return
-      let url: string
+      if (!webMime(rel)) return null
       try {
-        url = await window.api.mediaUrl(rel)
+        return { label, rel, url: await window.api.mediaUrl(rel) }
       } catch {
-        return // not there any more: the label alone, as on paper
+        return null // not there any more: the label alone, as on paper
       }
-      const wrap = document.createElement('span')
-      wrap.className = 'voice-note'
-      label.replaceWith(wrap)
-      const player = document.createElement('audio')
-      player.setAttribute('controls', '')
-      player.setAttribute('preload', 'metadata')
-      player.setAttribute('src', url)
-      player.setAttribute(PLAYER_ATTR, rel)
-      wrap.append(label, player)
-      recordings += packedBytes(sizeFromMediaUrl(url) ?? 0)
     })
   )
+  const playable = found.filter((f) => f !== null)
+  const sizes = playable.map((f) => packedBytes(sizeFromMediaUrl(f.url) ?? 0))
+  const fits = recordingsThatFit(sizes, tpl.innerHTML.length)
+  const tooBigLabels = new Set<Element>()
+  let recordings = 0
+  playable.forEach(({ label, rel, url }, i) => {
+    if (!fits[i]) {
+      tooBigLabels.add(label)
+      return
+    }
+    const wrap = document.createElement('span')
+    wrap.className = 'voice-note'
+    label.replaceWith(wrap)
+    const player = document.createElement('audio')
+    player.setAttribute('controls', '')
+    player.setAttribute('preload', 'metadata')
+    player.setAttribute('src', url)
+    player.setAttribute(PLAYER_ATTR, rel)
+    wrap.append(label, player)
+    recordings += sizes[i]
+  })
   const html = tpl.innerHTML
-  const hasStandIns = Array.from(tpl.content.querySelectorAll('.media-note')).some((l) => !l.closest('.voice-note'))
-  return { html, bytes: html.length + recordings, hasStandIns }
+  const hasStandIns = Array.from(tpl.content.querySelectorAll('.media-note')).some(
+    (l) => !l.closest('.voice-note') && !tooBigLabels.has(l)
+  )
+  return { html, bytes: html.length + recordings, hasStandIns, tooBig: tooBigLabels.size }
 }
 
 function dataUrlOf(blob: Blob): Promise<string> {
@@ -116,13 +149,19 @@ function dataUrlOf(blob: Blob): Promise<string> {
 export async function packRecordings(webHtml: string): Promise<string> {
   const tpl = document.createElement('template')
   tpl.innerHTML = webHtml
+  // The sizes webBodyOf went by are the address's; the bytes read here are the truth (a file
+  // can have grown since), so a recording that would still pass the limit keeps only its label.
+  let total = tpl.innerHTML.length
   for (const player of Array.from(tpl.content.querySelectorAll<HTMLAudioElement>(`audio[${PLAYER_ATTR}]`))) {
     const rel = player.getAttribute(PLAYER_ATTR) ?? ''
     const mime = webMime(rel)
     try {
       if (!mime) throw new Error('not playable')
       const bytes = await window.api.readAsset(rel)
-      player.setAttribute('src', await dataUrlOf(new Blob([new Uint8Array(bytes)], { type: mime })))
+      if (!recordingsThatFit([packedBytes(bytes.byteLength)], total)[0]) throw new Error('too big')
+      const url = await dataUrlOf(new Blob([new Uint8Array(bytes)], { type: mime }))
+      total += url.length
+      player.setAttribute('src', url)
       player.removeAttribute(PLAYER_ATTR)
     } catch {
       player.remove()

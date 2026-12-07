@@ -7326,11 +7326,13 @@ html.space-vt::view-transition-new(root) {
 .doc-sheet td.can-edit:hover {
   background: rgb(var(--wash) / 0.04);
 }
-.doc-sheet td:has(> input) {
+.doc-sheet td:has(> input),
+.doc-sheet td:has(> textarea) {
   padding: 0;
   overflow: visible;
 }
-.doc-sheet td > input {
+.doc-sheet td > input,
+.doc-sheet td > textarea {
   width: 100%;
   min-width: 120px;
   height: 25px;
@@ -7341,6 +7343,16 @@ html.space-vt::view-transition-new(root) {
   background: rgb(var(--paper));
   color: rgb(var(--ink-900));
   font: inherit;
+}
+/* a cell with line breaks in it is edited in a text box as tall as its lines (DocView.tsx CellBox) */
+.doc-sheet td > textarea {
+  display: block;
+  height: auto;
+  padding: 4px 7px;
+  line-height: 17px;
+  resize: none;
+  white-space: pre;
+  overflow: hidden;
 }
 .doc-sheet .doc-new-row th {
   color: rgb(var(--ink-300));

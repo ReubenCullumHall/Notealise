@@ -438,11 +438,21 @@ export function Sidebar({
   useEffect(() => {
     if (!dragging) setPinLit(false)
   }, [dragging])
-  /** Something in it isn't pinned yet. Dragging what is all pinned already over Pinned is
+  /** In Pinned already: pinned itself, or inside a pinned folder (shown under it there). A drop
+   *  on Pinned's heading or a gap beside the folder's rows, while rearranging that folder,
+   *  pinned such a note a second time on its own (bug scan 2026-12-07, item 15). */
+  const inPinned = (p: string): boolean => {
+    if (workspace.entries[p]?.pinned) return true
+    for (let i = p.lastIndexOf('/'); i > 0; i = p.lastIndexOf('/', i - 1)) {
+      if (workspace.entries[p.slice(0, i)]?.pinned) return true
+    }
+    return false
+  }
+  /** Something in it isn't in Pinned yet. Dragging what is all there already over Pinned is
    *  rearranging nothing — no light, no drop. */
-  const canPin = (carry: string[]): boolean => carry.some((p) => !workspace.entries[p]?.pinned)
+  const canPin = (carry: string[]): boolean => carry.some((p) => !inPinned(p))
   const pinDropped = (carry: string[]): void => {
-    actions.onTogglePin(carry.filter((p) => !workspace.entries[p]?.pinned), true)
+    actions.onTogglePin(carry.filter((p) => !inPinned(p)), true)
     setPinLit(false)
     setDragging(null)
     clearSel()

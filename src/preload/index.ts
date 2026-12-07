@@ -36,6 +36,7 @@ const api: VaultApi = {
   notesMentioning: (needles) => ipcRenderer.invoke(CH.notesMentioning, needles),
   getSettings: () => ipcRenderer.invoke(CH.getSettings),
   setSettings: (partial) => ipcRenderer.invoke(CH.setSettings, partial),
+  settingsHeld: () => ipcRenderer.invoke(CH.settingsHeld),
   listPresets: () => ipcRenderer.invoke(CH.listPresets),
   syncPresets: (drafts) => ipcRenderer.invoke(CH.syncPresets, drafts),
   renamePreset: (from, to, origin) => ipcRenderer.invoke(CH.renamePreset, from, to, origin),

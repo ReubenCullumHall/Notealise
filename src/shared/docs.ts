@@ -104,15 +104,20 @@ export type DocContent =
   | { kind: 'sheet'; sheets: SheetData[]; csv?: CsvShape; editable: boolean }
   | { kind: 'text'; text: string; cut: boolean; editable: boolean }
 
-/** A CSV cell as written: quoted only when it has to be. */
-function csvCell(v: string, sep: string): string {
-  return v.includes(sep) || /["\r\n]/.test(v) || /^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
+/** A CSV cell as written: quoted only when it has to be. In the FIRST row any of the three
+ *  separators is quoted, not only the file's own: the separator is worked out again from that row
+ *  at the next open (main/docView.ts separatorOf), and an unquoted "Müller, Hans" there in a `;`
+ *  file tied the count and read the file as commas (bug scan 2026-12-07, item 2). Other rows are
+ *  written as they always were. */
+function csvCell(v: string, sep: string, firstRow = false): string {
+  const quote = v.includes(sep) || /["\r\n]/.test(v) || /^\s|\s$/.test(v) || (firstRow && /[,;\t]/.test(v))
+  return quote ? `"${v.replace(/"/g, '""')}"` : v
 }
 
 /** Rows back to CSV text, in the file's own shape. Line breaks are written as
  *  \n; main puts the file's own back (writeTextDoc). */
 export function csvText(rows: string[][], shape: CsvShape): string {
-  const body = rows.map((r) => r.map((c) => csvCell(c, shape.sep)).join(shape.sep)).join('\n')
+  const body = rows.map((r, i) => r.map((c) => csvCell(c, shape.sep, i === 0)).join(shape.sep)).join('\n')
   return shape.endsWithBreak && rows.length ? body + '\n' : body
 }
 

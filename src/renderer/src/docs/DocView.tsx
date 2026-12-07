@@ -231,6 +231,20 @@ function colName(i: number): string {
 
 const fmt = (n: number): string => new Intl.NumberFormat(userLocale).format(n)
 
+type CellBoxProps = {
+  /** how many lines the cell holds; 0 = it has no line break (the usual one-line box) */
+  lines: number
+  autoFocus: boolean
+  defaultValue: string
+  onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void
+}
+
+/** A sheet cell's edit box: one line, or a text box as tall as the cell's lines. */
+function CellBox({ lines, ...box }: CellBoxProps): React.JSX.Element {
+  return lines ? <textarea rows={lines} {...box} /> : <input {...box} />
+}
+
 function Sheets({
   sheets,
   onEdit,
@@ -251,7 +265,8 @@ function Sheets({
 
   const commit = (r: number, c: number, value: string): void => {
     setEditing(null)
-    if ((rows[r]?.[c] ?? '') === value) return
+    // A text box hands back \r\n as \n, so a cell that only went through it reads the same.
+    if ((rows[r]?.[c] ?? '').replace(/\r\n?/g, '\n') === value.replace(/\r\n?/g, '\n')) return
     const next = rows.map((row) => row.slice())
     while (next.length <= r) next.push([])
     while (next[r].length < c) next[r].push('')
@@ -296,7 +311,12 @@ function Sheets({
                       onClick={onEdit ? () => setEditing({ r, c }) : undefined}
                     >
                       {on ? (
-                        <input
+                        // A cell with a line break in it (an address — Excel writes these) is
+                        // edited in a text box: a one-line box drops the breaks from its value,
+                        // and a plain click then away saved the cell without them (bug scan
+                        // 2026-12-07, item 1). Enter still ends the edit, as everywhere here.
+                        <CellBox
+                          lines={/[\r\n]/.test(v) ? v.split(/\r\n?|\n/).length : 0}
                           autoFocus
                           defaultValue={v}
                           onBlur={(e) => commit(r, c, e.currentTarget.value)}

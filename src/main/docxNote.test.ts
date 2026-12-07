@@ -79,6 +79,24 @@ describe('buildDocx', () => {
     expect(numbering).toContain('w:val="•"')
   })
 
+  // Bug scan 2026-12-07, item 16: a numbered list inside a numbered list read a., b. from
+  // 1 whatever it said; the note, the PDF and the web page show 1., 2. from its own start.
+  it('numbers a list inside a list 1, 2 from its own start, as the note does', async () => {
+    const { zip } = await open(
+      page([
+        p('outer', { list: { id: 1, level: 0, ordered: true, start: 1 } }),
+        p('inner three', { list: { id: 2, level: 1, ordered: true, start: 3 } }),
+        p('inner four', { list: { id: 2, level: 1, ordered: true, start: 3 } }),
+        p('deeper', { list: { id: 3, level: 2, ordered: true, start: 1 } })
+      ])
+    )
+    const numbering = await zip.file('word/numbering.xml')!.async('string')
+    expect(numbering).not.toMatch(/lowerLetter|lowerRoman/)
+    const level1Of3 = numbering.match(/<w:lvl w:ilvl="1"[^>]*>[\s\S]*?<\/w:lvl>/g)!.find((l) => l.includes('<w:start w:val="3"/>'))
+    expect(level1Of3).toBeDefined()
+    expect(level1Of3).toContain('<w:numFmt w:val="decimal"/>')
+  })
+
   it('keeps ticked boxes, highlight colour, text colour, strike and links', async () => {
     const { doc, zip } = await open(
       page([

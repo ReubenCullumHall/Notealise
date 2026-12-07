@@ -224,6 +224,9 @@ export interface VaultApi {
   getSettings(): Promise<AppSettings>
   /** Merge a partial settings change; persists and returns the full result. */
   setSettings(partial: Partial<AppSettings>): Promise<AppSettings>
+  /** True while the open vault's settings.json exists but couldn't be read, so the window was
+   *  handed stand-in settings: every save is refused until getSettings reads the real file. */
+  settingsHeld(): Promise<boolean>
 
   // --- space presets (userData/presets.json) --------------------------------
   // The library that outlives the open vault, which is exactly why it is not

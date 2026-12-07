@@ -100,3 +100,48 @@ describe('copying a selection with its formatting', () => {
     expect(copy('run `npm ⟦run⟧ dev` now')).toBe('`run`')
   })
 })
+
+// Bug scan 2026-12-07, items 7 and 8: a block cut by an edge of the selection came out half-open —
+// pasted, everything under it turned into code, or a raw `<details>` line showed, or a lone
+// `</details>` closed the toggle it went into.
+describe('a block cut by an edge comes out whole at that edge', () => {
+  const blocksIn = (md: string, re: RegExp): number => md.match(re)?.length ?? 0
+  it('a selection ending inside a code block closes it', () => {
+    expect(copy('⟦above\n\n```js\nconst a = 1\nconst⟧ b = 2\n```\n\n## Tomorrow')).toBe('above\n\n```js\nconst a = 1\nconst\n```')
+  })
+  it('a code block that was never closed: the copy closes it, and takes nothing it wasn’t given', () => {
+    expect(copy('```\none\n⟦two⟧\nthree\nfour')).toBe('```\ntwo\n```')
+    expect(copy('~~~~\none\n⟦two⟧\n~~~~')).toBe('~~~~\ntwo\n~~~~')
+  })
+  it('a whole code block selected is copied as it is', () => {
+    expect(copy('⟦a\n\n```\ncode\n```\n\nb⟧')).toBe('a\n\n```\ncode\n```\n\nb')
+  })
+  it('a selection ending inside an open toggle ends the toggle', () => {
+    const md = copy('⟦words\n\n<details open><summary>Trip</summary>\n\nfirst line\nsec⟧ond\n\n</details>\n\nafter')!
+    expect(md).toBe('words\n\n<details open><summary>Trip</summary>\n\nfirst line\nsec\n\n</details>')
+  })
+  it('a selection starting inside a toggle gets the toggle’s title line back, not a lone </details>', () => {
+    const md = copy('<details open><summary>Trip</summary>\n\nfirst ⟦line\n\n</details>\n\nafter⟧ words')!
+    expect(md).toBe('<details open><summary>Trip</summary>\n\nline\n\n</details>\n\nafter')
+    expect(blocksIn(md, /^<details/gm)).toBe(blocksIn(md, /^<\/details>/gm))
+  })
+  it('a selection starting in a toggle’s title takes the whole title line', () => {
+    const md = copy('before\n\n<details open><summary>Tr⟦ip</summary>\n\nbody\n\n</details>\n\nafter⟧')!
+    expect(md).toBe('<details open><summary>Trip</summary>\n\nbody\n\n</details>\n\nafter')
+  })
+  it('a selection wholly inside a toggle’s body is just its lines', () => {
+    expect(copy('<details open><summary>Trip</summary>\n\n⟦one\ntwo⟧\n\n</details>')).toBe('one\ntwo')
+  })
+  it('words picked from inside a toggle’s title are just words', () => {
+    expect(copy('<details open><summary>Tr⟦ip pl⟧ans</summary>\n\nbody\n\n</details>')).not.toMatch(/details/)
+  })
+  it('a selection that only touches a toggle or a maths block adds nothing', () => {
+    expect(copy('⟦above\n⟧<details open><summary>Trip</summary>\n\nbody\n\n</details>')).toBe('above\n')
+    expect(copy('⟦above\n⟧$$\nx\n$$')).toBe('above\n')
+    expect(copy('$$\nx\n$$⟦\nbelow⟧')).toBe('\nbelow')
+  })
+  it('a maths block cut by an edge gets its other $$', () => {
+    expect(copy('see ⟦this\n\n$$\nx^2 +⟧ 1\n$$\n\nafter')).toBe('this\n\n$$\nx^2 +\n$$')
+    expect(copy('$$\nx^2 ⟦+ 1\n$$\n\nafter⟧')).toBe('$$\n+ 1\n$$\n\nafter')
+  })
+})

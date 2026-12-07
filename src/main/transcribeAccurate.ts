@@ -17,6 +17,8 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app, type WebContents } from 'electron'
+import { downloadFailure } from './transcribeBase'
+import { renameWithRetry } from './vault'
 import { CH } from '../shared/channels'
 import type { AccurateDownload, AccurateStatus } from '../shared/types'
 
@@ -87,11 +89,12 @@ export async function accurateDownload(sender: WebContents): Promise<AccurateDow
     await fh.sync()
     await fh.close()
     if (job.received !== ACCURATE.bytes || hash.digest('hex') !== ACCURATE.sha256) return { ok: false, reason: 'damaged' }
-    await fs.rename(part, accuratePath())
+    // as the Base download (transcribeBase.ts): retried, and a last refusal is not "offline"
+    if (!(await renameWithRetry(part, accuratePath()).then(() => true, () => false))) return { ok: false, reason: 'failed' }
     send(true)
     return { ok: true }
-  } catch {
-    return { ok: false, reason: controller.signal.aborted && cancelled.has(controller) ? 'cancelled' : 'offline' }
+  } catch (e) {
+    return { ok: false, reason: controller.signal.aborted && cancelled.has(controller) ? 'cancelled' : downloadFailure(e) }
   } finally {
     clearTimeout(stall)
     await fh.close().catch(() => {})

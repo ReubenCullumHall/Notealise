@@ -380,7 +380,11 @@ export function toggleList(view: EditorView, mode: MarkerMode = 'toggle'): void 
   const { state } = view
   const { from, to } = state.selection.main
   const first = state.doc.lineAt(from).number
-  const last = state.doc.lineAt(to).number
+  // A selection ending at the very start of a line doesn't take that line (a
+  // triple-click runs to the start of the next one) — as toggleBlock (bug scan
+  // 2026-12-07, item 9).
+  const endLine = state.doc.lineAt(to)
+  const last = to > from && to === endLine.from && endLine.number > first ? endLine.number - 1 : endLine.number
   const t = toggleAtTitle(findToggles(state), first)
   if (t) {
     if (mode === 'toggle') view.dispatch(unwrapSpec(state, t, from - t.prefixEnd))

@@ -92,6 +92,36 @@ describe('Save a copy of everything', () => {
     if (res.ok === 'saved') expect(res.counts).toMatchObject({ notes: 1, otherFiles: 0, folders: 0 })
   })
 
+  // Bug scan 2026-12-07, item 10: the bin's and Recovery's files are left out, but their lists
+  // went in — an unzipped copy showed "Bin · 1 item" that Put back could never restore.
+  it('the copy’s workspace.json keeps order and pins, without the Bin’s and Recovery’s lists', async () => {
+    put('Note.md')
+    const ws = {
+      entries: { 'Note.md': { pinned: true, order: 0 } },
+      trash: [{ id: 'abc', name: 'Old.md', path: 'Old.md', deletedAt: 1 }],
+      recovery: [{ id: 'def', name: 'Gone.md', path: 'Gone.md', deletedAt: 1 }],
+      somethingNewer: { kept: true }
+    }
+    put('.mdnotes/workspace.json', '﻿' + JSON.stringify(ws))
+    put('.mdnotes/trash/abc-Old.md', 'binned')
+    const target = path.join(out, 'copy.zip')
+    expect((await saveVaultZip(vault, target)).ok).toBe('saved')
+    const z = await JSZip.loadAsync(await fs.readFile(target))
+    const copied = JSON.parse(await z.file('My Notes/.mdnotes/workspace.json')!.async('string'))
+    expect(copied).toEqual({ ...ws, trash: [], recovery: [] })
+    // the notes folder itself is untouched
+    expect(JSON.parse((await fs.readFile(path.join(vault, '.mdnotes', 'workspace.json'), 'utf8')).slice(1)).trash).toHaveLength(1)
+  })
+
+  it('a workspace.json that won’t read goes in exactly as it is', async () => {
+    put('Note.md')
+    put('.mdnotes/workspace.json', '{"entries": {"x')
+    const target = path.join(out, 'copy.zip')
+    expect((await saveVaultZip(vault, target)).ok).toBe('saved')
+    const z = await JSZip.loadAsync(await fs.readFile(target))
+    expect(await z.file('My Notes/.mdnotes/workspace.json')!.async('string')).toBe('{"entries": {"x')
+  })
+
   it('leaves out links, the computer’s litter and half-written temp files', async () => {
     put('Note.md')
     put('.DS_Store')

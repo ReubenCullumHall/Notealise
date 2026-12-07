@@ -12,6 +12,7 @@ import {
   strike,
   table,
   toggleBlock,
+  toggleList,
   underline,
   wikiLink
 } from './formatCommands'
@@ -332,5 +333,18 @@ describe('block commands — a selection ending at the start of a line', () => {
     const { view, read } = harness('Milk\nEggs', 5)
     toggleBlock(view, 'bullet')
     expect(read()).toBe('Milk\n- |Eggs')
+  })
+  // Bug scan 2026-12-07, item 9: Toggle list missed the guard above.
+  it('Toggle list wraps only the triple-clicked line', () => {
+    const { view, read } = harness('Packing\nTickets\nPassport', 0, 8)
+    toggleList(view)
+    const out = read().replace(/[«»|]/g, '')
+    expect(out).toContain('<summary>Packing</summary>')
+    expect(out).toMatch(/<\/details>\n\nTickets\nPassport$/)
+  })
+  it('Toggle list over two whole selected lines still takes both', () => {
+    const { view, read } = harness('Packing\nTickets\nPassport', 0, 14)
+    toggleList(view)
+    expect(read().replace(/[«»|]/g, '')).toMatch(/Tickets\n\n<\/details>\n\nPassport/)
   })
 })

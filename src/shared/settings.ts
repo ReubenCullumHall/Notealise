@@ -1030,6 +1030,47 @@ export function normalizeSettings(raw: unknown): AppSettings {
   }
 }
 
+/** Keys this version reads — today's, and the old ones its migrations still read (a flat
+ *  pre-Spaces file, app-wide `showLinks`/`pinLinks`/`showPath`, `lastNotePath`, a per-space
+ *  Markdown pro). Anything else in the file was written by a NEWER copy of the app. */
+const OLD_TOP_KEYS = ['showLinks', 'pinLinks', 'showPath', 'lastNotePath']
+const OLD_SPACE_KEYS = ['markdownPro', 'rawMarkStyle', 'rawMarkTint']
+let knownKeys: { top: Set<string>; space: Set<string> } | null = null
+function known(): { top: Set<string>; space: Set<string> } {
+  if (!knownKeys) {
+    const space = new Set([...Object.keys(normalizeSpace({})), ...OLD_SPACE_KEYS])
+    knownKeys = { top: new Set([...Object.keys(normalizeSettings({})), ...OLD_TOP_KEYS, ...space]), space }
+  }
+  return knownKeys
+}
+function unknownOf(raw: unknown, knownSet: Set<string>): Record<string, unknown> {
+  if (!isPlainObject(raw)) return {}
+  return Object.fromEntries(Object.entries(raw).filter(([k]) => !knownSet.has(k)))
+}
+
+/**
+ * What settings.json is written as: `next`, plus whatever the file already held that this
+ * version doesn't know — at the top, on each space (matched by its folder) and on the archive.
+ *
+ * With one notes folder on two computers, the one not yet updated rewrote the whole file on
+ * any change (even a space switch) and dropped the settings the newer version had added —
+ * "New notes and folders go at the top" turned off on one came back on (bug scan 2026-12-07,
+ * item 6). Known keys always come from `next`; only unknown ones are carried.
+ */
+export function withUnknownKeys(next: AppSettings, raw: unknown): Record<string, unknown> {
+  if (!isPlainObject(raw)) return next as unknown as Record<string, unknown>
+  const k = known()
+  const rawSpaces = Array.isArray(raw.spaces) ? raw.spaces.filter(isPlainObject) : []
+  const spaceExtras = (folder: string): Record<string, unknown> =>
+    unknownOf(rawSpaces.find((r) => normalizeFolder(r.folder) === folder), k.space)
+  return {
+    ...unknownOf(raw, k.top),
+    ...next,
+    spaces: next.spaces.map((sp) => ({ ...spaceExtras(sp.folder), ...sp })),
+    archive: { ...unknownOf(raw.archive, k.space), ...next.archive }
+  }
+}
+
 /** Shape only, like the session below: a string path and a whole space for
  *  each, first one wins on a repeated path. Whether the folder is still in the
  *  archive is Put back's question, asked when it happens. */
