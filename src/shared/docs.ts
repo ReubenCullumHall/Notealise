@@ -114,8 +114,9 @@ function csvCell(v: string, sep: string, firstRow = false): string {
   return quote ? `"${v.replace(/"/g, '""')}"` : v
 }
 
-/** Rows back to CSV text, in the file's own shape. Line breaks are written as
- *  \n; main puts the file's own back (writeTextDoc). */
+/** Rows back to CSV text, in the file's own shape. Rows end in \n; main puts the
+ *  file's own ending back on them and leaves a break inside a cell as it is
+ *  (writeTextDoc → applyCsvEol). */
 export function csvText(rows: string[][], shape: CsvShape): string {
   const body = rows.map((r, i) => r.map((c) => csvCell(c, shape.sep, i === 0)).join(shape.sep)).join('\n')
   return shape.endsWithBreak && rows.length ? body + '\n' : body

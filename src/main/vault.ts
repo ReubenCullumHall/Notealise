@@ -223,6 +223,24 @@ function applyEol(content: string, useCrlf: boolean): string {
   const lf = content.split(CRLF).join(LF) // normalise to LF first
   return useCrlf ? lf.split(LF).join(CRLF) : lf
 }
+/** applyEol for a CSV: only the breaks BETWEEN rows take the file's line ending; a break inside
+ *  a quoted cell is written as it came. Excel writes rows with \r\n and a two-line address with a
+ *  bare \n inside its quotes; turning that \n into \r\n handed Excel a cell with a hidden extra
+ *  character after any edit (Windows pass 2026-12-09, bug scan 2026-12-07 item 29). csvText
+ *  (shared/docs.ts) only ever opens a quote at a cell's start and doubles one inside, so a plain
+ *  toggle on every `"` tracks whether we are inside a cell. */
+export function applyCsvEol(content: string, useCrlf: boolean): string {
+  const eol = useCrlf ? CRLF : LF
+  let out = ''
+  let quoted = false
+  for (let i = 0; i < content.length; i++) {
+    const ch = content[i]
+    if (ch === '"') quoted = !quoted
+    if (!quoted && ch === CR && content[i + 1] === LF) continue // its \n below writes the ending
+    out += !quoted && ch === LF ? eol : ch
+  }
+  return out
+}
 async function resolveEol(abs: string): Promise<boolean> {
   const k = key(abs)
   if (crlfByPath.has(k)) return crlfByPath.get(k) as boolean
@@ -588,7 +606,8 @@ export async function writeTextDoc(relPath: string, content: string): Promise<vo
   assertNotConfig(abs)
   const before = await fs.readFile(abs) // throws if it has gone: never recreated
   const bom = before[0] === 0xef && before[1] === 0xbb && before[2] === 0xbf ? '﻿' : ''
-  const data = bom + applyEol(content, isCrlfDominant(before.toString('utf8')))
+  const crlf = isCrlfDominant(before.toString('utf8'))
+  const data = bom + (/\.csv$/i.test(abs) ? applyCsvEol(content, crlf) : applyEol(content, crlf))
   const dir = path.dirname(abs)
   const tmp = path.join(dir, `.${path.basename(abs)}.${randomBytes(6).toString('hex')}.tmp`)
   const fh = await fs.open(tmp, 'w')

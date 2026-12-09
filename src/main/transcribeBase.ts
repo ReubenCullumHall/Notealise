@@ -78,7 +78,7 @@ export async function downloadBase(
     if (free !== null && free < spec.bytes + SPARE_BYTES) return { ok: false, reason: 'no-space' }
     fh = await fs.open(part, 'w')
     stall = setTimeout(stop, STALL_MS)
-    const res = await deps.fetch(spec.url, { signal: controller.signal, credentials: 'omit', redirect: 'follow' })
+    const res = await fetchTriedTwice(deps.fetch, spec.url, { signal: controller.signal, credentials: 'omit', redirect: 'follow' })
     if (!res.ok || !res.body) return { ok: false, reason: 'failed' }
     const declared = Number(res.headers.get('content-length') ?? spec.bytes)
     if (declared !== spec.bytes) return { ok: false, reason: 'failed' }
@@ -111,6 +111,24 @@ export async function downloadBase(
     signal.removeEventListener('abort', stop)
     await fh?.close().catch(() => {})
     await fs.rm(part, { force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {})
+  }
+}
+
+/** How long a dropped connection waits before its one more try (fetchTriedTwice). */
+export const RETRY_MS = 1000
+
+/** fetch, and once more a second later if the connection was dropped before anything came back.
+ *  The download site sometimes resets a connection as it opens (seen on the PC in the Windows pass
+ *  2026-12-09, outside the app too); the first Transcribe then said "Check you're online" to someone
+ *  who was. Only that: a refusal from the disk, a Cancel and a stall are not tried again here. */
+export async function fetchTriedTwice(fetcher: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetcher(url, init)
+  } catch (e) {
+    if (init.signal?.aborted || downloadFailure(e) !== 'offline') throw e
+    await new Promise((r) => setTimeout(r, RETRY_MS))
+    if (init.signal?.aborted) throw e
+    return await fetcher(url, init)
   }
 }
 

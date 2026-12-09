@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { app, type WebContents } from 'electron'
-import { downloadFailure } from './transcribeBase'
+import { downloadFailure, fetchTriedTwice } from './transcribeBase'
 import { renameWithRetry } from './vault'
 import { CH } from '../shared/channels'
 import type { AccurateDownload, AccurateStatus } from '../shared/types'
@@ -72,7 +72,7 @@ export async function accurateDownload(sender: WebContents): Promise<AccurateDow
   }
   const fh = await fs.open(part, 'w')
   try {
-    const res = await fetch(ACCURATE.url, { signal: controller.signal, credentials: 'omit', redirect: 'follow' })
+    const res = await fetchTriedTwice(fetch, ACCURATE.url, { signal: controller.signal, credentials: 'omit', redirect: 'follow' })
     if (!res.ok || !res.body) return { ok: false, reason: 'failed' }
     const declared = Number(res.headers.get('content-length') ?? ACCURATE.bytes)
     if (declared !== ACCURATE.bytes) return { ok: false, reason: 'damaged' }

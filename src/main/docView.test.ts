@@ -212,6 +212,26 @@ describe('saving an edited text or CSV file back where it is', () => {
     expect(csvSheet(back).rows).toEqual(sheet.rows)
   })
 
+  // Windows pass 2026-12-09 (bug scan 2026-12-07, item 29): Excel writes rows with \r\n and a
+  // two-line address with a bare \n inside its quotes. An edit anywhere turned that \n into \r\n,
+  // and Excel then read the cell with a hidden extra character.
+  it('an Excel CSV edit keeps each break inside a cell as it was; only rows take the file’s ending', async () => {
+    const excel = '﻿Name,Address\r\nAnn,"1 High Street\nLeeds"\r\nBob,Flat 2\r\n'
+    await put('Biology/excel.csv', excel)
+    const text = excel.slice(1)
+    const sheet = csvSheet(text)
+    sheet.rows[2][1] = 'Flat 3'
+    await writeTextDoc('Biology/excel.csv', csvText(sheet.rows, csvShape(text)))
+    expect((await onDisk('Biology/excel.csv')).toString('utf8')).toBe('﻿Name,Address\r\nAnn,"1 High Street\nLeeds"\r\nBob,Flat 3\r\n')
+    // and the other way round: a \r\n inside a cell of a \n file stays \r\n
+    const lf = 'a,b\n1,"x\r\ny"\n2,z\n'
+    await put('Biology/lf.csv', lf)
+    const s2 = csvSheet(lf)
+    s2.rows[2][1] = 'zz'
+    await writeTextDoc('Biology/lf.csv', csvText(s2.rows, csvShape(lf)))
+    expect((await onDisk('Biology/lf.csv')).toString('utf8')).toBe('a,b\n1,"x\r\ny"\n2,zz\n')
+  })
+
   it('never writes anything but a .txt or .csv, never makes a file, never follows a link out', async () => {
     await put('Biology/Handout.pdf', '%PDF-1.4')
     await put('Biology/Cells.md', '# Cells')

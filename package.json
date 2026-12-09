@@ -1,7 +1,7 @@
 {
   "name": "notes-app",
   "private": true,
-  "version": "1.7.7",
+  "version": "1.7.8",
   "description": "A local-first Markdown editor — your notes stay as plain .md files on disk.",
   "author": "Notealise",
   "desktopName": "notealise.desktop",

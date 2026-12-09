@@ -133,13 +133,16 @@ export interface Jumps {
  * for the pictures whose targets are written relative to it.
  */
 export async function buildBody(text: string, notePath: string, jump?: Jumps): Promise<string> {
-  const frag = DOMPurify.sanitize(noteBodyHtml(text), {
-    RETURN_DOM_FRAGMENT: true,
+  const clean = DOMPurify.sanitize(noteBodyHtml(text), {
     FORBID_TAGS: ['style', 'form', 'button', 'select', 'textarea', 'link', 'meta', 'base'],
     FORBID_ATTR: ['srcset']
   })
-  const root = document.createElement('div')
-  root.append(frag)
+  // Worked on inside a document of its own, which fetches nothing. In the window's document every
+  // picture and recording in the note started loading from the app's own folder (where none of
+  // them are) the moment it was parsed — "file not found" for each, seen in the Windows pass
+  // 2026-12-09. Only root.innerHTML leaves this function.
+  const root = document.implementation.createHTMLDocument('').createElement('div')
+  root.innerHTML = clean
 
   // A toggle is printed open: a shut one would hide the very thing being handed in.
   root.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''))

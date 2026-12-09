@@ -82,6 +82,44 @@ describe('downloadBase', () => {
     expect(leftovers()).toEqual([])
   })
 
+  // Windows pass 2026-12-09: the download site sometimes resets a connection as it opens; the
+  // first Transcribe then said "Check you're online" to someone who was.
+  it('a connection dropped as it opens is tried once more, and the download goes on', async () => {
+    let calls = 0
+    const ok = fakeFetch(body)
+    const flaky = (async (url: string, init?: RequestInit) => {
+      if (++calls === 1) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } })
+      return ok(url, init)
+    }) as unknown as typeof fetch
+    const r = await downloadBase(target, new AbortController().signal, () => {}, { fetch: flaky, freeBytes: roomy, spec })
+    expect(r).toEqual({ ok: true })
+    expect(calls).toBe(2)
+    expect(readFileSync(target).equals(body)).toBe(true)
+  })
+
+  it('only once: dropped twice is offline; Cancel during the wait is cancelled; the disk is not retried', async () => {
+    let calls = 0
+    const down = (async () => {
+      calls++
+      throw new TypeError('fetch failed')
+    }) as unknown as typeof fetch
+    expect(await downloadBase(target, new AbortController().signal, () => {}, { fetch: down, freeBytes: roomy, spec })).toEqual({ ok: false, reason: 'offline' })
+    expect(calls).toBe(2)
+    calls = 0
+    const ctl = new AbortController()
+    setTimeout(() => ctl.abort(), 100)
+    expect(await downloadBase(target, ctl.signal, () => {}, { fetch: down, freeBytes: roomy, spec })).toEqual({ ok: false, reason: 'cancelled' })
+    expect(calls).toBe(1)
+    calls = 0
+    const disk = (async () => {
+      calls++
+      throw Object.assign(new Error('EACCES'), { code: 'EACCES', syscall: 'open' })
+    }) as unknown as typeof fetch
+    expect(await downloadBase(target, new AbortController().signal, () => {}, { fetch: disk, freeBytes: roomy, spec })).toEqual({ ok: false, reason: 'failed' })
+    expect(calls).toBe(1)
+    expect(leftovers()).toEqual([])
+  })
+
   // Bug scan 2026-12-07, item 11: every error read "Check you're online" — a disk that filled
   // mid-download, and a finished, checked file Windows held for a moment at the rename (which was
   // then thrown away).
