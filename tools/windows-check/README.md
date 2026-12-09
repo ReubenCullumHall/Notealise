@@ -98,3 +98,30 @@ see), long tasks (over 50 ms: the window frozen), and for `click` CDP `Performan
 **Mac scripts that start Electron themselves** (`newtop-check/check.py`, 2026-12-06) don't go through `lab.py`: copy the script,
 point its `ELECTRON` at `node_modules/electron/dist/electron.exe`, and give `NODE_OPTIONS=--require` a **forward-slash** path
 (`QUIET.as_posix()`) — a backslash path is stripped to `C:Usersrc-h0…` and the app never opens.
+
+## The 2026-12-07/09 pass — `scan1207_a.py` … `scan1207_e.py`, `recheck1209.py`
+
+a: CSV cells + `;` CSVs + a held settings.json at launch + newer-version keys · b: copy cut inside blocks, Toggle list, a binned
+loose note across spaces, chart Split / Alt+click, Pinned drops · c: Save a copy, web page players / too-big recording, pictures,
+PDF, Word (read back in REAL Word) · d: Transcribe's real first download + rename mid-run · e: 125/150%, light/dark.
+`recheck1209.py` runs a bug on a build of HEAD (`%TEMP%\notealise-check\build-head`) and on the fixed build, fresh vault each, twice.
+
+Things learned (none of them app bugs):
+- **Real Excel and Word over COM** make and read test files without a window: `Excel.Application` → `Workbooks.Add()`, a cell
+  with `[char]10` inside, `SaveAs(path, 62)` (CSV UTF-8: BOM, `\r\n` rows, bare `\n` inside a quoted cell); reopen and print the
+  cell's character codes to see a stray `\r` (13). Word: `Documents.Open(path, $false, $true)`, each paragraph's
+  `Range.ListFormat.ListString` is the number Word shows. Always `Quit()` in a `finally`.
+- **Off-screen grabs that keep ClearType:** `PrintWindow(hwnd, dc, 3)` (client only + full content) on a window parked at
+  x = -4000 by `../savecopy-check/hook.cjs`, launched with `--disable-features=CalculateNativeWinOcclusion` (`scan1207_e.py grab`).
+  Nothing on Reuben's screen is captured. (`quiet.cjs` makes the window see-through — don't use it for grabs.)
+- **"Nothing covers a control" must skip hidden buttons:** the sidebar's hover buttons sit at opacity 0 / `pointer-events: none`
+  at rest, so `elementFromPoint` passes through them and every one reads as "covered". Filter on computed style first.
+- **A held settings.json:** `CreateFileW(path, GENERIC_READ, 0 /* share nothing */, …)` from Python; the app's read retries ride
+  out 0.3 s holds; a longer one shows the "busy" notice.
+- **The download site (huggingface.co) resets connections from this PC now and then**, outside the app too (`fetch` HEAD gave
+  ECONNRESET 5 times in 6). Since v1.7.8 the app tries once more; a test of that path forces the first reset with a `--require`
+  hook that wraps `globalThis.fetch` in main (`recheck1209.py` FLAKY) rather than waiting for the real one.
+- **Never click in a test window a script is driving** — a hand-made Transcribe click during `scan1207_d.py` started the
+  download the script was timing and muddied its result; open a second window on its own port instead.
+- **A copied check script can lose its `\n`s**: patching a Python file whose strings hold `\n` through a heredoc + `str.replace`
+  turned them into real newlines (SyntaxError). Patch with the Edit tool, or write the new text from a file.
