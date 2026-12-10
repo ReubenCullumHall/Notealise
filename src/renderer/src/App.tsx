@@ -93,7 +93,7 @@ import {
   type TabLayout
 } from './tabs/model'
 import { applySettings, resolveTheme } from './settings/model'
-import { indexFingerprint, keepNoteRefs, liveIndex, noteRefs } from './links/model'
+import { indexFingerprint, keepNoteRefs, liveIndex, noteRefs, uniqueName } from './links/model'
 import { forbiddenIn, sanitizeFilename } from '../../shared/filenames'
 import { cleanIpcError } from './ipcError'
 import { PathBar } from './PathBar'
@@ -147,6 +147,12 @@ import {
 import { Sidebar } from './Sidebar'
 import type { SearchHit } from './Search'
 import { JumpToNote } from './JumpToNote'
+import { HeadingJump } from './HeadingJump'
+import { Shortcuts } from './Shortcuts'
+import { headingsOf, type HeadingRow } from './headingMatch'
+import { EMPTY_NAV, leave, pushBack, pushForward, renameInNav, stepBack, stepForward, type NavHistory } from './tabs/navHistory'
+import { rememberClosed, renameInClosed, takeClosed, type ClosedTab } from './tabs/closedTabs'
+import { copyText } from './editor/copyBlockLink'
 import { EarlierVersions } from './history/EarlierVersions'
 import { ClipEditorHost } from './editor/clipEdit/ClipEditor'
 import { clipEditorTakesCommand } from './editor/clipEdit/open'
@@ -239,6 +245,13 @@ const folderDistance = (a: string, b: string): number => {
 }
 
 const EMPTY_WS: Workspace = { entries: {}, trash: [], recovery: [] }
+
+/** Back and Forward (tabs/navHistory.ts) and Reopen closed note
+ *  (tabs/closedTabs.ts) deal in notes: a blank tab or a chart's tab is not
+ *  somewhere to go back to. */
+const navWorthy = (p: string | null): p is string => !!p && p !== BLANK && !isChartTab(p)
+
+const IS_MAC_APP = typeof navigator !== 'undefined' && /Mac/.test(navigator.userAgent)
 
 /** A line on the bottom strip. `action` is the one-click way back out of
  *  something that happened WITHOUT asking — currently only a media delete with
@@ -939,6 +952,17 @@ export default function App(): React.JSX.Element {
     [flash, rescanLinks]
   )
 
+  // Back and Forward between notes (Go menu; tabs/navHistory.ts). `navLast` is the
+  // note on screen as far as the history knows; `navHold` counts the moments the
+  // history must not write — its own steps, and the space change a link makes on
+  // its way to a note in another space (`enterSpace`), which would otherwise put
+  // that space's last note on the list as somewhere you "went".
+  const navRef = useRef<NavHistory>(EMPTY_NAV)
+  const navLast = useRef<string | null>(null)
+  const navHold = useRef(0)
+  /** Tabs you closed, newest last — File → Reopen Closed Note (tabs/closedTabs.ts). */
+  const closedRef = useRef<ClosedTab[]>([])
+
   /** The single way the layout changes. Everything that opens, closes, splits,
    *  cycles or reorders goes through here, so "which notes are loaded" is
    *  reconciled with "which notes are open" in one place instead of at every
@@ -956,6 +980,20 @@ export default function App(): React.JSX.Element {
       layoutRef.current = next
       setLayout(next)
       for (const gone of prev.tabs) if (!next.tabs.includes(gone)) dropDoc(gone)
+      // The history: the note on screen changed, so the one you left goes on
+      // Back. Moving between two columns that were both already showing is not
+      // going anywhere, so it isn't recorded.
+      const now = activePath(next)
+      if (navHold.current === 0 && navWorthy(now) && now !== navLast.current) {
+        const from = navLast.current
+        const sideways = from !== null && prev.panes.includes(from) && prev.panes.includes(now) && next.panes.includes(from)
+        if (from !== null && !sideways) {
+          // Left by being swapped out of its tab (a sidebar or link click): going
+          // back swaps it in again (navHistory.ts `swap`).
+          navRef.current = leave(navRef.current, { path: from, swap: !next.tabs.includes(from) && !prev.tabs.includes(now) })
+        }
+        navLast.current = now
+      }
     },
     [dropDoc]
   )
@@ -976,6 +1014,10 @@ export default function App(): React.JSX.Element {
       remapWordCounts(map)
       setVersions((v) => remapRecord(v, map))
       applyLayout(renamePath(layoutRef.current, oldPath, newRel))
+      // Back / Forward and Reopen closed note follow it too.
+      navRef.current = renameInNav(navRef.current, oldPath, newRel)
+      if (navLast.current) navLast.current = map(navLast.current)
+      closedRef.current = renameInClosed(closedRef.current, oldPath, newRel)
       // The voice note on the tape, if its note is the one that moved.
       deckNoteMoved(oldPath, newRel)
       // ...and a recording running in it, or waiting to be added to it.
@@ -1225,13 +1267,23 @@ export default function App(): React.JSX.Element {
   // Every way of closing a tab comes through here. A text or CSV file's change is
   // saved first, and if the computer refuses (another program holds the file) the
   // tab stays until the person decides: closing it would lose the change.
-  const closeNote = useCallback(
+  /** Close a tab you asked to close — remembered for File → Reopen Closed Note,
+   *  with the tab it sat before. Every route a person closes by ends here (a tab
+   *  closed because its note was binned or deleted does not, on purpose). */
+  const shutTab = useCallback(
     (path: string): void => {
-      const shut = (): void => applyLayout(closeTab(layoutRef.current, path))
-      if (!docEditWaiting(path)) return shut()
-      void saveDocEdit(path).then((saved) => (saved ? shut() : setCloseAsk({ path, busy: false, again: false })))
+      if (navWorthy(path)) closedRef.current = rememberClosed(closedRef.current, layoutRef.current, path)
+      applyLayout(closeTab(layoutRef.current, path))
     },
     [applyLayout]
+  )
+
+  const closeNote = useCallback(
+    (path: string): void => {
+      if (!docEditWaiting(path)) return shutTab(path)
+      void saveDocEdit(path).then((saved) => (saved ? shutTab(path) : setCloseAsk({ path, busy: false, again: false })))
+    },
+    [shutTab]
   )
 
   const retryClose = async (): Promise<void> => {
@@ -1240,7 +1292,7 @@ export default function App(): React.JSX.Element {
     setCloseAsk({ path, busy: true, again: false })
     if (await saveDocEdit(path)) {
       setCloseAsk(null)
-      applyLayout(closeTab(layoutRef.current, path))
+      shutTab(path)
     } else setCloseAsk({ path, busy: false, again: true })
   }
 
@@ -1575,7 +1627,14 @@ export default function App(): React.JSX.Element {
         folder === settingsRef.current.archive.folder ||
         settingsRef.current.spaces.some((sp) => sp.folder === folder)
       if (!known) return
-      await switchSpace(folder)
+      // On the way to a note in that space: the note the space happens to show
+      // when it arrives isn't somewhere you went, so Back skips it (navHold).
+      navHold.current++
+      try {
+        await switchSpace(folder)
+      } finally {
+        navHold.current--
+      }
     },
     [switchSpace]
   )
@@ -1642,6 +1701,63 @@ export default function App(): React.JSX.Element {
     },
     [openBeside, openNote, enterSpace, requestHeading, applyLayout, loadDoc]
   )
+
+  /** Back (-1) or Forward (1) — Go menu, Alt+←/→ (Ctrl+Cmd+←/→ on a Mac), the
+   *  mouse's own buttons (tabs/navHistory.ts). A note still open anywhere just
+   *  has its tab shown; one that was swapped out of its tab by a click is swapped
+   *  back in, so the strip ends up as it was; anything else opens in a tab of its
+   *  own. Into another space as a link does — the archive opening where you are. */
+  const goStep = useCallback(
+    async (dir: -1 | 1): Promise<void> => {
+      const here = navLast.current
+      const there = (p: string): boolean => !!findNode(treeRef.current, p)
+      const step = (dir < 0 ? stepBack : stepForward)(navRef.current, here, there)
+      if (!step) return
+      const p = step.to.path
+      navHold.current++
+      try {
+        const s = settingsRef.current
+        const archived = spaceOf(p) === s.archive.folder && s.activeSpaceFolder !== s.archive.folder
+        if (!archived) await enterSpace(spaceOf(p))
+        const l = layoutRef.current
+        const cur = activePath(l)
+        applyLayout(!l.tabs.includes(p) && step.to.swap && navWorthy(cur) ? replaceActive(l, p) : showTab(l, p))
+        if (!docsRef.current.has(p)) await loadDoc(p)
+        // The note you were on joins the other list, remembering whether this
+        // step closed it (so stepping again swaps it back in).
+        const v = here && navWorthy(here) ? { path: here, swap: !layoutRef.current.tabs.includes(here) } : null
+        navRef.current = v ? (dir < 0 ? pushForward(step.history, v) : pushBack(step.history, v)) : step.history
+        navLast.current = p
+      } finally {
+        navHold.current--
+      }
+    },
+    [enterSpace, applyLayout, loadDoc]
+  )
+
+  /** File → Reopen Closed Note (Cmd/Ctrl+Shift+T): the last tab you closed, back
+   *  in its old place in the strip and its own space (tabs/closedTabs.ts). */
+  const reopenClosed = useCallback(async (): Promise<void> => {
+    // Open here, or in another space's tabs. Not the stash under THIS space's name:
+    // that is the copy taken when you last left it, and goes stale once you're back.
+    const here = settingsRef.current.activeSpaceFolder
+    const openAnywhere = (p: string): boolean =>
+      layoutRef.current.tabs.includes(p) || [...spaceTabs.current].some(([f, l]) => f !== here && l.tabs.includes(p))
+    const got = takeClosed(closedRef.current, openAnywhere, (p) => !!findNode(treeRef.current, p))
+    if (!got) {
+      flash('No closed notes to reopen.')
+      return
+    }
+    closedRef.current = got.list
+    const { path: p, before } = got.tab
+    const s = settingsRef.current
+    const archived = spaceOf(p) === s.archive.folder && s.activeSpaceFolder !== s.archive.folder
+    if (!archived) await enterSpace(spaceOf(p))
+    let l = showTab(layoutRef.current, p)
+    if (before && l.tabs.includes(before) && before !== p) l = moveTab(l, p, before)
+    applyLayout(l)
+    if (!docsRef.current.has(p)) await loadDoc(p)
+  }, [enterSpace, applyLayout, loadDoc, flash])
 
   /** The sidebar tape player's arrow: back to the note it is playing from —
    *  its space, its tab (opened again if it was closed), the voice note itself
@@ -4387,6 +4503,49 @@ export default function App(): React.JSX.Element {
       await openNote(rel)
     })
 
+  /** Right-click a note → Make a copy. "Name copy" beside it (main adds " (2)"
+   *  if that's taken), with everything it says — unsaved typing included — and
+   *  opened in a new tab. It sits straight under the note it came from. Pictures
+   *  and recordings are shared, not duplicated: both notes point at the same
+   *  files, the way two notes linking one picture always have (deleting one in a
+   *  note already asks about the other notes using it). */
+  const copyNote = (p: string): Promise<void> =>
+    run(async () => {
+      const text = docsRef.current.get(p) ?? (await window.api.readNote(p))
+      const rel = await window.api.createNote(parentOf(p), `${stripMd(nameOf(p))} copy`)
+      try {
+        await window.api.writeNote(rel, text)
+      } catch (e) {
+        // The empty note made a moment ago is not a copy of anything: it goes to
+        // the bin (not deleted outright — nothing of yours is ever deleted
+        // outright), and the error notice says why the copy failed.
+        await window.api.trashEntries([rel]).then(setWorkspace, () => {})
+        await loadTree()
+        throw e
+      }
+      markCreated(rel)
+      const dir = parentOf(rel)
+      const fresh = await window.api.listTree()
+      const siblings = dir === '' ? fresh : (findNode(fresh, dir)?.children ?? [])
+      const owner =
+        settingsRef.current.spaces.find((s) => s.folder === spaceFolderOf(dir, settingsRef.current.spaces)) ?? space
+      const ordered = sortSiblings(siblings, await window.api.getWorkspace(), owner.freeArrange)
+        .map((n) => n.path)
+        .filter((x) => x !== rel)
+      const at = ordered.indexOf(p)
+      if (at !== -1) setWorkspace(await window.api.reorderEntries([...ordered.slice(0, at + 1), rel, ...ordered.slice(at + 1)]))
+      await loadTree()
+      await openNote(rel, true)
+    })
+
+  /** Right-click a note → Copy link to note: `[[Name]]` on the clipboard, named
+   *  the way the `[[` picker would name it (the path only when another note
+   *  shares the name), ready to paste into any note. */
+  const copyNoteLink = (p: string): void => {
+    const name = uniqueName(vaultNotes, { path: p, title: titleOf(p), kind: 'note' })
+    void copyText(`[[${name}]]`).then((ok) => flash(ok ? 'Link copied — paste it into any note' : "Couldn't copy the link"))
+  }
+
   /** Settings → Help → Tutorials → Try it. Puts a card's starting text in a note
    *  called "Tutorial practice" in the space you're in, opens it in a new tab with
    *  the cursor at the end, and leaves you to do the thing the card describes.
@@ -4560,6 +4719,15 @@ export default function App(): React.JSX.Element {
             ? [{ label: 'Open in its own app', onClick: () => void window.api.openVaultFile(node.path) }]
             : []),
           { label: 'Rename', onClick: () => void rename(node) },
+          // A note (not a folder, not a document): a copy beside it, or a link
+          // to it on the clipboard. Not in the archive — a copy of an archived
+          // note would be born archived.
+          ...(node.type === 'file' && /\.md$/i.test(node.path) && !inArchive
+            ? [
+                { label: 'Make a copy', onClick: () => void copyNote(node.path) },
+                { label: 'Copy link to note', onClick: () => copyNoteLink(node.path) }
+              ]
+            : []),
           // Since 2026-09-05 this is the ONLY way in besides the selection
           // bar: the row's hover swatch is gone (see TreeView's
           // ROW_ACTIONS). The menu has no anchor element to measure, so it
@@ -4697,6 +4865,36 @@ export default function App(): React.JSX.Element {
     (): LinkEnv => ({ ...linkEnvBase, path: historyFor ?? '' }),
     [linkEnvBase, historyFor]
   )
+  // Go to a heading (Go menu, Cmd/Ctrl+Shift+O; HeadingJump.tsx): the headings of
+  // the note you're in, read once when it opens. `n` gives each opening a fresh box.
+  const [headingPop, setHeadingPop] = useState<{
+    path: string
+    title: string
+    rows: HeadingRow[]
+    closing: boolean
+    n: number
+  } | null>(null)
+  const headingPopRef = useRef(headingPop)
+  headingPopRef.current = headingPop
+  const closeHeadingPop = useCallback(() => setHeadingPop((h) => (h ? { ...h, closing: true } : h)), [])
+  const headingPopClosed = useCallback(() => setHeadingPop(null), [])
+  const openHeadingPop = (): void => {
+    const p = activePath(layoutRef.current)
+    if (!navWorthy(p) || !/\.md$/i.test(p)) {
+      flash('Open a note to see its headings.')
+      return
+    }
+    const text = docsRef.current.get(p) ?? ''
+    setHeadingPop({ path: p, title: stripMd(nameOf(p)), rows: headingsOf(text), closing: false, n: Date.now() })
+  }
+
+  // Keyboard shortcuts (Help menu, Cmd/Ctrl+Shift+/; Shortcuts.tsx).
+  const [keysPop, setKeysPop] = useState<{ closing: boolean; n: number } | null>(null)
+  const keysPopRef = useRef(keysPop)
+  keysPopRef.current = keysPop
+  const closeKeysPop = useCallback(() => setKeysPop((k) => (k ? { ...k, closing: true } : k)), [])
+  const keysPopClosed = useCallback(() => setKeysPop(null), [])
+
   const jumpOpenRef = useRef(false)
   jumpOpenRef.current = jumpOpen && !jumpClosing
   const jumpNotesRef = useRef<JumpNote[]>([])
@@ -4719,8 +4917,38 @@ export default function App(): React.JSX.Element {
       closeJump()
       return
     }
+    // The same for Go to a heading and Keyboard shortcuts: their key again puts them away.
+    if (cmd === 'go-heading' && headingPopRef.current && !headingPopRef.current.closing) {
+      closeHeadingPop()
+      return
+    }
+    if (cmd === 'shortcuts' && keysPopRef.current && !keysPopRef.current.closing) {
+      closeKeysPop()
+      return
+    }
     const covered = !!document.querySelector('[aria-modal="true"]')
-    if (covered && ['new-note', 'new-folder', 'split-pane', 'archive-note', 'quick-open', 'save-as', 'print-note'].includes(cmd)) return
+    if (
+      covered &&
+      [
+        'new-note',
+        'new-folder',
+        'split-pane',
+        'archive-note',
+        'quick-open',
+        'save-as',
+        'print-note',
+        'go-back',
+        'go-forward',
+        'reopen-closed',
+        'go-heading',
+        'shortcuts'
+      ].includes(cmd)
+    )
+      return
+    if (cmd === 'go-back' || cmd === 'go-forward') void goStep(cmd === 'go-back' ? -1 : 1)
+    else if (cmd === 'reopen-closed') void reopenClosed()
+    else if (cmd === 'go-heading') openHeadingPop()
+    else if (cmd === 'shortcuts') setKeysPop({ closing: false, n: Date.now() })
     if (cmd === 'new-note') void newNote('')
     else if (cmd === 'new-folder') void newFolder('')
     else if (cmd === 'import-notes') setSettingsJumpTo('import')
@@ -4758,6 +4986,27 @@ export default function App(): React.JSX.Element {
       // Cmd+1…9 / Ctrl+Tab switched tabs behind it (bug scan 2026-10-27). The
       // same test the space shortcuts use.
       if (!hasOnboardedRef.current || document.querySelector('[aria-modal="true"]')) return
+      // Back / Forward on Windows and Linux: Alt+← / Alt+→. They are menu items (Go
+      // menu), but off a Mac the PAGE gets a key first and the menu only acts on
+      // keys the page left alone — and inside a note the editor takes Alt+← for a
+      // cursor move of its own, so the menu never saw it (measured 2026-12-10 with
+      // real keys). So it is answered here, before the editor, and preventDefault
+      // stops the menu answering it a second time. Not while typing in a box (a
+      // rename, a search). On a Mac the menu's Ctrl+Cmd+←/→ always wins on its own.
+      if (
+        !IS_MAC_APP &&
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+      ) {
+        e.preventDefault()
+        e.stopPropagation()
+        if (!e.repeat) void goStep(e.key === 'ArrowLeft' ? -1 : 1)
+        return
+      }
       const mod = e.metaKey || e.ctrlKey
       if (e.key === 'Tab' && e.ctrlKey) {
         e.preventDefault()
@@ -4784,7 +5033,22 @@ export default function App(): React.JSX.Element {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [closeNote, applyLayout, stepSpace])
+  }, [closeNote, applyLayout, stepSpace, goStep])
+
+  // The mouse's own Back and Forward buttons (the two on its side) — the same as
+  // Go → Back / Forward. Standing down under the same covers as the tab keyboard.
+  // `preventDefault` so the window itself never tries to go "back" a page.
+  useEffect(() => {
+    const onUp = (e: MouseEvent): void => {
+      if (e.button !== 3 && e.button !== 4) return
+      e.preventDefault()
+      if (splashActiveRef.current || mediaConfirmRef.current || !hasOnboardedRef.current) return
+      if (document.querySelector('[aria-modal="true"]')) return
+      void goStep(e.button === 3 ? -1 : 1)
+    }
+    window.addEventListener('mouseup', onUp)
+    return () => window.removeEventListener('mouseup', onUp)
+  }, [goStep])
 
   // Dev only, and once: does the process behind this window understand it? See
   // boot.ts — this is the check that would have named the blank-window bug in
@@ -5797,6 +6061,21 @@ export default function App(): React.JSX.Element {
           onClose={closeJump}
         />
       )}
+      {headingPop && (
+        <HeadingJump
+          key={headingPop.n}
+          title={headingPop.title}
+          rows={headingPop.rows}
+          closing={headingPop.closing}
+          onClosed={headingPopClosed}
+          onClose={closeHeadingPop}
+          onGo={(row) => {
+            requestHeading(headingPop.path, row.anchor)
+            closeHeadingPop()
+          }}
+        />
+      )}
+      {keysPop && <Shortcuts key={keysPop.n} closing={keysPop.closing} onClosed={keysPopClosed} onClose={closeKeysPop} />}
       {historyFor && (
         <EarlierVersions
           key={historyFor}
@@ -5953,7 +6232,7 @@ export default function App(): React.JSX.Element {
                 onClick={() => {
                   dropDocEdit(closeAsk.path)
                   setCloseAsk(null)
-                  applyLayout(closeTab(layoutRef.current, closeAsk.path))
+                  shutTab(closeAsk.path)
                 }}
               >
                 Close anyway

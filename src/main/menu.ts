@@ -68,6 +68,13 @@ export function installMenu(): void {
           accelerator: 'CommandOrControl+P',
           click: () => sendMenuCommand('quick-open')
         },
+        // The browser's "reopen closed tab" key (App.tsx `reopenClosed`,
+        // tabs/closedTabs.ts): the last tab you closed comes back where it was.
+        {
+          label: 'Reopen Closed Note',
+          accelerator: 'CommandOrControl+Shift+T',
+          click: () => sendMenuCommand('reopen-closed')
+        },
         { type: 'separator' },
         // The note you're in (App.tsx `archiveOpenNote`); the same as its tab's
         // right-click "Move to archive".
@@ -139,6 +146,35 @@ export function installMenu(): void {
         { role: 'togglefullscreen' }
       ]
     },
+    // Getting around inside what's open (App.tsx `goBack`, tabs/navHistory.ts;
+    // HeadingJump.tsx). Back and Forward take the keys each computer's own apps
+    // use for it: Alt+←/→ on Windows (the browsers', File Explorer's) and
+    // Ctrl+Cmd+←/→ on a Mac (Xcode's) — Cmd+[ and Cmd+] would have been Safari's,
+    // but the note's editor already uses those to indent. Off a Mac the PAGE gets a
+    // key before the menu, and the note's editor uses Alt+←/→ itself, so App.tsx's
+    // tab keyboard answers Alt+←/→ first (and stops the menu answering it twice);
+    // these items are still what makes the keys findable, and the Mac's route.
+    {
+      label: 'Go',
+      submenu: [
+        {
+          label: 'Back',
+          accelerator: isMac ? 'Ctrl+Command+Left' : 'Alt+Left',
+          click: () => sendMenuCommand('go-back')
+        },
+        {
+          label: 'Forward',
+          accelerator: isMac ? 'Ctrl+Command+Right' : 'Alt+Right',
+          click: () => sendMenuCommand('go-forward')
+        },
+        { type: 'separator' },
+        {
+          label: 'Go to Heading…',
+          accelerator: 'CommandOrControl+Shift+O',
+          click: () => sendMenuCommand('go-heading')
+        }
+      ]
+    },
     isMac
       ? {
           label: 'Window',
@@ -158,7 +194,19 @@ export function installMenu(): void {
         // real OS keys; CDP keys skip the menu, which is why no earlier check
         // saw it). So the same hand-built menu as the Mac's, with Close on
         // Shift+Ctrl+W.
-        { label: 'Window', submenu: [{ role: 'minimize' }, closeWindow] }
+        { label: 'Window', submenu: [{ role: 'minimize' }, closeWindow] },
+    // Every key the app answers, in one searchable list (App.tsx, Shortcuts.tsx,
+    // shortcutList.ts). Cmd/Ctrl+Shift+/ is "Cmd/Ctrl+?" on most keyboards.
+    {
+      label: 'Help',
+      submenu: [
+        {
+          label: 'Keyboard Shortcuts',
+          accelerator: 'CommandOrControl+Shift+/',
+          click: () => sendMenuCommand('shortcuts')
+        }
+      ]
+    }
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
