@@ -12,6 +12,9 @@ import {
   trashEntryToOS
 } from './vault'
 import { isArchiveName } from '../shared/settings'
+import { mergeThreeWay, sameValue } from '../shared/mergeShared'
+import { mergeLeaves, stampChanges, valueOf, type KeyOf } from '../shared/stampedState'
+import { deviceId, readShared, syncStamp, withFileChanges, withMark, writeMine } from './syncFiles'
 import { getSettings } from './settings'
 import {
   EMPTY_WORKSPACE,
@@ -51,14 +54,30 @@ let latestRoot: string | null = null
 let writeTimer: ReturnType<typeof setTimeout> | null = null
 let writeChain: Promise<void> = Promise.resolve()
 
-/** The file as this app last read or wrote it (its time and size), so a copy
- *  that arrived from another computer since — OneDrive, the app open on both —
- *  is noticed and read before the next change is written over it. Until
- *  2026-11-19 the file was read once per run: bin a note on the PC, pin
- *  anything on the Mac, and the PC's bin entry (and its pins) were gone, the
- *  note left unreachable in .mdnotes/trash/ (bug scan 2026-11-19, item 3). */
+/** What this app last read or wrote — workspace.json and every computer's own file in
+ *  `.mdnotes/sync/` (their times and sizes) — so a copy that arrived from another computer since is
+ *  noticed and read before the next change. Until 2026-11-19 the file was read once per run: bin a
+ *  note on the PC, pin anything on the Mac, and the PC's bin entry (and its pins) were gone, the note
+ *  left unreachable in .mdnotes/trash/ (bug scan 2026-11-19, item 3). */
 let latestStamp: string | null = null
 let writing = 0
+/** The picture `latest` was worked out from. A write records only what changed from it
+ *  (shared/stampedState.ts): every computer keeps its own file of changes, which no other computer
+ *  writes, so a Bin row or a pin made on the other computer can't be written over — not in the
+ *  ~150 ms a change of ours waits, nor in the instant both save at once (2026-12-10). */
+let diskBase: Workspace | null = null
+
+/** Bin and Recovery rows are kept one by one, named by their id. */
+export const workspaceKeyOf: KeyOf = (names) => {
+  if (names.length !== 1 || (names[0] !== 'trash' && names[0] !== 'recovery')) return undefined
+  return (item) => {
+    const id = item && typeof item === 'object' ? (item as { id?: unknown }).id : undefined
+    return typeof id === 'string' ? id : undefined
+  }
+}
+
+/** The same naming, in the form mergeThreeWay asks for. */
+const threeWayKeyOf = (at: string[], item: unknown): string | undefined => workspaceKeyOf(at)?.(item)
 
 async function stampOf(p: string | null): Promise<string | null> {
   if (!p) return null
@@ -70,42 +89,73 @@ async function stampOf(p: string | null): Promise<string | null> {
   }
 }
 
-/** `keep`: what to answer instead when the file can't be read — given on a
- *  RE-read, where a copy caught half-way through arriving must not empty the
- *  bin's list (and isn't damage worth keeping a copy of). */
-async function readFromDisk(root: string | null, keep?: Workspace): Promise<Workspace> {
-  const p = workspacePathFor(root)
-  if (!p) return { ...EMPTY_WORKSPACE }
-  try {
-    let raw = await fs.readFile(p, 'utf8')
-    if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1) // tolerate a UTF-8 BOM
-    return normalizeWorkspace(JSON.parse(raw))
-  } catch (e) {
-    if (keep) return keep
-    // A file that exists but won't parse would be overwritten by the next write
-    // (emptying the bin's list) — keep a copy beside it first (bug scan 2026-10-27).
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-      await fs.copyFile(p, path.join(path.dirname(p), `workspace.damaged-${stamp}.json`)).catch(() => {})
+/** workspace.json and every computer's file, as one stamp. */
+async function sharedStamp(root: string | null): Promise<string | null> {
+  if (!root) return null
+  return `${await stampOf(workspacePathFor(root))}#${await syncStamp(root, 'workspace')}`
+}
+
+type FileRead = { raw: unknown; mtime: number } | 'missing' | 'unreadable'
+
+/** workspace.json as it is. A copy caught half-way through arriving from the other computer (or held
+ *  by OneDrive for a moment) is read again for ~0.7 s before it is given up on — as settings.json is. */
+async function readFile(root: string): Promise<FileRead> {
+  const p = workspacePathFor(root)!
+  for (let attempt = 0; ; attempt++) {
+    try {
+      let text = await fs.readFile(p, 'utf8')
+      if (text.charCodeAt(0) === 0xfeff) text = text.slice(1) // tolerate a UTF-8 BOM
+      const raw: unknown = JSON.parse(text)
+      return { raw, mtime: (await fs.stat(p).catch(() => null))?.mtimeMs ?? 0 }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return 'missing'
+      if (attempt >= 3) return 'unreadable'
+      await new Promise((r) => setTimeout(r, 100 * 2 ** attempt))
     }
-    return { entries: {}, trash: [], recovery: [] } // no file yet — everything falls back to defaults
   }
+}
+
+/** Every computer's file for the Bin list, pins and order, merged, with anything that edited
+ *  workspace.json some other way (an older version, another program — or, the first time, all of it)
+ *  read in. `keep`: what to answer when there is nothing readable at all, on a RE-read, where a copy
+ *  caught half-way through arriving must not empty the bin's list (and isn't damage worth keeping a
+ *  copy of). Null = nothing could be read and there was no `keep`... see the end. */
+async function readShared_(root: string, keep?: Workspace): Promise<{ ws: Workspace; sh: Awaited<ReturnType<typeof readShared>> } | null> {
+  const sh = await readShared(root, 'workspace')
+  const file = await readFile(root)
+  if (typeof file === 'object') await withFileChanges(sh, file.raw, file.mtime, valueOf(sh.all), workspaceKeyOf)
+  if (sh.all.size) return { ws: normalizeWorkspace(valueOf(sh.all)), sh }
+  if (keep) return file === 'unreadable' ? null : { ws: keep, sh }
+  // A file that exists but won't parse would be overwritten by the next write
+  // (emptying the bin's list) — keep a copy beside it first (bug scan 2026-10-27).
+  if (file === 'unreadable') {
+    const p = workspacePathFor(root)!
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+    await fs.copyFile(p, path.join(path.dirname(p), `workspace.damaged-${stamp}.json`)).catch(() => {})
+  }
+  return { ws: { entries: {}, trash: [], recovery: [] }, sh } // no file yet — everything falls back to defaults
 }
 
 async function ensureLoaded(): Promise<Workspace> {
   const root = getVaultRoot()
-  const p = workspacePathFor(root)
+  if (!root) return { ...EMPTY_WORKSPACE }
   if (latest && latestRoot === root) {
     // A change of ours still waiting to be written is newer than the file.
     if (writeTimer || writing) return latest
-    const now = await stampOf(p)
+    const now = await sharedStamp(root)
     if (now === latestStamp) return latest
+    const fresh = await readShared_(root, latest)
+    // Not read (still arriving, or damaged): leave the stamp where it was, so the next look — and the
+    // next write — sees the file as changed and reads it again rather than writing over it unread.
+    if (!fresh) return latest
     latestStamp = now
-    latest = await readFromDisk(root, latest)
+    latest = fresh.ws
+    diskBase = latest
     return latest
   }
-  latestStamp = await stampOf(p)
-  latest = await readFromDisk(root)
+  latestStamp = await sharedStamp(root)
+  latest = (await readShared_(root))!.ws
+  diskBase = latest
   latestRoot = root
   return latest
 }
@@ -118,7 +168,8 @@ async function writeAtomic(ws: Workspace, root: string | null): Promise<void> {
   const tmp = path.join(dir, `.${WORKSPACE_FILE}.${randomBytes(6).toString('hex')}.tmp`)
   const fh = await fs.open(tmp, 'w')
   try {
-    await fh.writeFile(JSON.stringify(ws, null, 2), 'utf8')
+    // Marked, so it isn't read back as another program's edit (main/syncFiles.ts).
+    await fh.writeFile(JSON.stringify(withMark(ws as unknown as Record<string, unknown>), null, 2), 'utf8')
     await fh.sync()
   } finally {
     await fh.close()
@@ -138,13 +189,29 @@ function scheduleWrite(): void {
 function persist(): Promise<void> {
   const snapshot = latest
   const root = latestRoot
-  if (!snapshot) return Promise.resolve()
+  if (!snapshot || !root) return Promise.resolve()
   writing++
   writeChain = writeChain
     .then(async () => {
-      await writeAtomic(snapshot, root)
-      // What is on disk now is ours — not a copy from elsewhere to read back.
-      if (root === latestRoot) latestStamp = await stampOf(workspacePathFor(root))
+      const base = root === latestRoot ? diskBase : null
+      // Nothing of ours to write (a flush before a bin or Put back, with no change waiting): leave
+      // the files alone.
+      if (base && sameValue(snapshot, base)) return
+      // Record what this app changed since the picture it worked from — only that — in its own file,
+      // then work out the whole from every computer's file and write workspace.json from it.
+      const now = await readShared_(root, snapshot)
+      const sh = now?.sh ?? (await readShared(root, 'workspace'))
+      stampChanges(sh.mine, sh.all, base ?? now?.ws ?? EMPTY_WORKSPACE, snapshot, workspaceKeyOf, Date.now(), await deviceId())
+      const toWrite = normalizeWorkspace(valueOf(mergeLeaves(sh.others, sh.mine)))
+      await writeMine(root, 'workspace', sh.mine)
+      await writeAtomic(toWrite, root)
+      if (root === latestRoot) {
+        latestStamp = await sharedStamp(root)
+        diskBase = toWrite
+        // A change made while this write was out was worked out from `snapshot`; carry the
+        // other computer's changes into it too, or the next write would drop them again.
+        latest = latest === snapshot ? toWrite : normalizeWorkspace(mergeThreeWay(snapshot, latest, toWrite, threeWayKeyOf))
+      }
     })
     .catch((e) => {
       // Non-fatal: the in-memory state is still correct and the next change
@@ -551,6 +618,7 @@ export async function resetWorkspaceForVaultSwitch(): Promise<void> {
   latest = null
   latestRoot = null
   latestStamp = null
+  diskBase = null
 }
 
 // ---------------------------------------------------------------------------

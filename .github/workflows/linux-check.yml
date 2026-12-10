@@ -1,0 +1,68 @@
+name: Linux check
+
+# Builds the real Linux download (Notealise.AppImage) on one of GitHub's Ubuntu computers and runs a
+# test robot on it (tools/linux-check/robot.py): the app opens, shows the notes, saves typing, keeps
+# "Plan.md" and "plan.md" apart, gives a UK computer UK dates, saves a setting, and opens again after
+# a restart. Nobody has a Linux machine, so this is the only place the app itself is ever run on Linux
+# (docs/open-items.md, "Linux download"). The pictures it takes are kept as a download on the run's page.
+#
+# Nothing here publishes anything: the AppImage is built with --publish never and thrown away.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'electron-builder.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tools/linux-check/**'
+      - '.github/workflows/linux-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      # The same AppImage the Release workflow publishes, minus the Whisper program (Transcribe) —
+      # whisper.yml already builds and runs that on Ubuntu.
+      - name: Build the AppImage (not published)
+        run: npx electron-builder --linux AppImage --publish never
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Playwright only talks to the app's own window here, so no browsers are downloaded.
+      - run: pip install playwright==1.60.0
+      - run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Run the robot
+        env:
+          APP: '["${{ github.workspace }}/release/Notealise.AppImage", "--appimage-extract-and-run"]'
+          LANG: en_GB.UTF-8
+          WORK: ${{ runner.temp }}/linux-check
+          OUT: ${{ runner.temp }}/linux-check/pictures
+        run: xvfb-run -a -s "-screen 0 1440x900x24" python3 tools/linux-check/robot.py
+
+      - name: Keep the pictures and the app's logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-check
+          path: |
+            ${{ runner.temp }}/linux-check/pictures
+            ${{ runner.temp }}/linux-check/*.log
+          if-no-files-found: ignore

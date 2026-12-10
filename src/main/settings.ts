@@ -1,8 +1,10 @@
 import { app } from 'electron'
 import { promises as fs, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { randomBytes } from 'node:crypto'
-import { getVaultRoot, renameWithRetry } from './vault'
+import { getVaultRoot } from './vault'
+import { keepDamagedCopy, writeFileAtomic } from './atomicWrite'
+import { mergeLeaves, stampChanges, valueOf, type KeyOf } from '../shared/stampedState'
+import { deviceId, readShared, withFileChanges, withMark, writeMine } from './syncFiles'
 import { setVersionCadence } from './noteVersions'
 import { versionEveryMs } from '../shared/noteVersions'
 import {
@@ -27,22 +29,6 @@ function settingsPathFor(root: string | null): string | null {
   return root ? path.join(root, '.mdnotes', SETTINGS_FILE) : null
 }
 
-/** Copy a settings.json that won't parse to `settings.damaged-<time>.json`, once
- *  per damaged file (a second read of the same bytes doesn't copy again). */
-const keptDamaged = new Set<string>()
-async function keepDamagedCopy(p: string): Promise<void> {
-  try {
-    const raw = await fs.readFile(p)
-    const key = `${p}:${raw.length}:${raw.subarray(0, 64).toString('hex')}`
-    if (keptDamaged.has(key)) return
-    keptDamaged.add(key)
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    await fs.writeFile(path.join(path.dirname(p), `settings.damaged-${stamp}.json`), raw)
-  } catch {
-    /* best effort — the copy must never stop the app opening */
-  }
-}
-
 /** Read the file, trying again for a moment when something holds it — OneDrive,
  *  antivirus, or a cloud copy still downloading answers EBUSY/EACCES/EPERM for a
  *  few hundred milliseconds. "No file" (ENOENT) is an answer, not a hold. */
@@ -65,35 +51,45 @@ async function readSettingsFrom(
   root: string | null,
   forWrite = false,
   onHeld?: () => void,
-  onRaw?: (raw: unknown) => void
+  onRaw?: (raw: unknown) => void,
+  onNoFile?: () => void
 ): Promise<AppSettings> {
   const p = settingsPathFor(root)
   if (p) {
-    let raw: string | null = null
-    try {
-      raw = await readHeld(p)
-    } catch (e) {
-      // No file yet — fall through to cache/defaults.
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
-        if (forWrite) throw e
-        onHeld?.()
+    // A file that won't parse may be a copy still arriving from the other computer, so it
+    // is read again for a moment (~0.7 s) before it is taken for damaged.
+    for (let attempt = 0; ; attempt++) {
+      let raw: string | null = null
+      try {
+        raw = await readHeld(p)
+      } catch (e) {
+        // No file yet — fall through to cache/defaults.
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+          if (forWrite) throw e
+          onHeld?.()
+        }
       }
-    }
-    if (raw !== null) {
+      if (raw === null) break
       try {
         if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1) // tolerate a UTF-8 BOM
         const parsed: unknown = JSON.parse(raw)
         onRaw?.(parsed)
         return normalizeSettings(parsed)
       } catch {
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, 100 * 2 ** attempt))
+          continue
+        }
         // A file that EXISTS and won't parse (cut off by a crash or a sync
         // mid-write) is about to be overwritten by the first save, so keep a copy
         // of it beside it first: every space's look lives in there (bug scan
         // 2026-10-27).
         await keepDamagedCopy(p)
+        break
       }
     }
   }
+  onNoFile?.()
   return settingsFromThemeCache(readThemeCacheSync())
 }
 
@@ -120,8 +116,48 @@ export async function getSettingsForWindow(): Promise<AppSettings> {
   const s = await readForVault(() => (held = true))
   if (held) heldRoot = root
   else if (heldRoot === root) heldRoot = null
+  if (root) {
+    if (held) handed.delete(root)
+    else handed.set(root, s)
+  }
   return s
 }
+
+/** What the window was last handed for each notes folder — the copy its next change is worked out
+ *  from. A save records only what the window changed from this copy (shared/stampedState.ts); until
+ *  2026-12-10 the window's whole old copy of every space went over the file, so a look just changed
+ *  on the other computer was quietly undone by any change here. */
+const handed = new Map<string, AppSettings>()
+
+/** Spaces are kept one by one, named by their folder; spaces archived whole by where they sit. */
+export const settingsKeyOf: KeyOf = (names) => {
+  if (names.length !== 1) return undefined
+  const field = names[0] === 'spaces' ? 'folder' : names[0] === 'archivedSpaces' ? 'path' : null
+  if (!field) return undefined
+  return (item) => {
+    const v = item && typeof item === 'object' ? (item as Record<string, unknown>)[field] : undefined
+    return typeof v === 'string' ? v : undefined
+  }
+}
+
+const mtimeOf = async (p: string): Promise<number> => (await fs.stat(p).catch(() => null))?.mtimeMs ?? 0
+
+/** The settings as every computer's own file has them (shared/stampedState.ts), with anything that edited
+ *  settings.json some other way read in first. Null when there are none yet (a new notes folder). */
+async function sharedSettings(root: string, raw: unknown, noFile: boolean): Promise<{
+  sh: Awaited<ReturnType<typeof readShared>>
+  value: unknown
+} | null> {
+  const p = settingsPathFor(root)
+  if (!p) return null
+  const sh = await readShared(root, 'settings')
+  await withFileChanges(sh, noFile ? null : raw, await mtimeOf(p), valueOf(sh.all), settingsKeyOf)
+  return { sh, value: sh.all.size ? valueOf(sh.all) : null }
+}
+
+/** The window keeps what a save hands back — except the open-tabs save, which sends `session` alone
+ *  and drops the answer (App.tsx), so the window's copy has not moved and neither may `handed`. */
+const windowKeepsAnswer = (partial: Partial<AppSettings>): boolean => Object.keys(partial).some((k) => k !== 'session')
 
 /** Whether the window is showing stand-in settings for the open vault (see heldRoot). */
 export function settingsHeld(): boolean {
@@ -130,7 +166,14 @@ export function settingsHeld(): boolean {
 
 async function readForVault(onHeld: () => void): Promise<AppSettings> {
   const root = getVaultRoot()
-  const s = await readSettingsFrom(root, false, onHeld)
+  let held = false
+  let raw: unknown = null
+  let noFile = false
+  let s = await readSettingsFrom(root, false, () => ((held = true), onHeld()), (r) => (raw = r), () => (noFile = true))
+  if (root && !held) {
+    const shared = await sharedSettings(root, raw, noFile)
+    if (shared?.value) s = normalizeSettings(shared.value)
+  }
   // Earlier versions follow the open vault's choice (noteVersions.ts keeps them).
   if (root === getVaultRoot()) setVersionCadence(versionEveryMs(s.versionEvery))
   return s
@@ -171,21 +214,43 @@ async function applyWrite(root: string | null, partial: Partial<AppSettings>): P
   if (heldRoot !== null && heldRoot === root) {
     throw new Error("Your settings couldn't be read yet (another program has the file open), so nothing was changed.")
   }
+  const p = settingsPathFor(root)
   // The file as it was read, for the settings a newer copy of the app added (withUnknownKeys).
   let raw: unknown = null
-  const current = await readSettingsFrom(root, true, undefined, (r) => (raw = r))
-  const next = normalizeSettings({ ...current, ...partial })
-  if (root === getVaultRoot()) setVersionCadence(versionEveryMs(next.versionEvery))
-  const p = settingsPathFor(root)
-  if (p) {
+  let noFile = false
+  const current = await readSettingsFrom(root, true, undefined, (r) => (raw = r), () => (noFile = true))
+  let next: AppSettings
+  if (root && p) {
+    // Every computer's own file, merged, newest change per setting (shared/stampedState.ts). This one
+    // records only what the window changed from the copy it was handed — so nothing another computer
+    // changed meanwhile is put back — and writes only its own file. A settings.json that is gone or
+    // damaged doesn't matter: the computers' files have every look.
+    const shared = (await sharedSettings(root, raw, noFile))!
+    const before = shared.value ? normalizeSettings(shared.value) : current
+    const base = handed.get(root) ?? before
+    const ours = normalizeSettings({ ...base, ...partial })
+    stampChanges(shared.sh.mine, shared.sh.all, base, ours, settingsKeyOf, Date.now(), await deviceId())
+    const rawNext = valueOf(mergeLeaves(shared.sh.others, shared.sh.mine))
+    next = normalizeSettings(rawNext)
+    await writeMine(root, 'settings', shared.sh.mine)
+    const merged = next
+    // settings.json is still written whole — for an older version of the app, another program, or a
+    // lost sync folder — marked so it isn't read back as somebody else's edit. Temp file, flushed,
+    // then renamed over. Settings a newer copy of the app added are written back as they were.
     await fs.mkdir(path.dirname(p), { recursive: true })
-    // Temp file + rename, like workspace.json: written in place, a crash or a
-    // sync client mid-write left a cut-off file that the next launch couldn't read.
-    const tmp = path.join(path.dirname(p), `.${SETTINGS_FILE}.${randomBytes(6).toString('hex')}.tmp`)
-    // Settings a newer copy of the app added are written back as they were.
-    await fs.writeFile(tmp, JSON.stringify(withUnknownKeys(next, raw), null, 2), 'utf8')
-    await renameWithRetry(tmp, p)
+    await writeFileAtomic(p, JSON.stringify(withMark(withUnknownKeys(merged, rawNext)), null, 2))
+    // Which space this window is in, and its open tabs, stay this window's while it is open: another
+    // computer switching space or opening a note must not pull this one along (two copies open on one
+    // folder, 2026-12-10). The file keeps the newest of each, so the next launch on either computer
+    // carries on from wherever you were last, as before.
+    const stays = merged.spaces.some((x) => x.folder === ours.activeSpaceFolder) || ours.activeSpaceFolder === merged.archive.folder
+    next = { ...merged, session: ours.session, activeSpaceFolder: stays ? ours.activeSpaceFolder : merged.activeSpaceFolder }
+  } else {
+    next = normalizeSettings({ ...current, ...partial })
   }
+  if (root === getVaultRoot()) setVersionCadence(versionEveryMs(next.versionEvery))
+  // Only once it is on disk: a save that failed leaves the window's copy where it was.
+  if (root && windowKeepsAnswer(partial)) handed.set(root, next)
   // The cache mirrors the ACTIVE space — that's what the user will see next
   // launch. Note this also means switching space refreshes the cache for free,
   // because a switch is a setSettings({activeSpaceFolder}) that lands here: don't

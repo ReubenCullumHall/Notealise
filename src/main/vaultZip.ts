@@ -35,7 +35,10 @@ export const ZIP_MAX_BYTES = 4_000_000_000
 /** One under the old zip format's 65,535 entries, for the top folder. */
 export const ZIP_MAX_ENTRIES = 65_000
 
-const LEFT_OUT_DIRS = [TRASH_DIR, RECOVERY_DIR, VERSIONS_DIR].map((d) => d.toLowerCase())
+// `.mdnotes/sync` (each computer's own copy of the settings and the Bin list — main/syncFiles.ts) is
+// left out too: it would bring the Bin's rows back without their files. The copy's settings.json and
+// workspace.json carry everything, and are read in as the starting point when it is opened.
+const LEFT_OUT_DIRS = [TRASH_DIR, RECOVERY_DIR, VERSIONS_DIR, '.mdnotes/sync'].map((d) => d.toLowerCase())
 /** The organising file, copied without the Bin's and Recovery's lists (workspaceForCopy). */
 const WORKSPACE_REL = '.mdnotes/workspace.json'
 

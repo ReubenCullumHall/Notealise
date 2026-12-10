@@ -33,6 +33,16 @@ export async function writeFileAtomic(file: string, text: string): Promise<void>
   }
 }
 
+/** A file's time and size, to tell whether it changed between two looks; null when it isn't there. */
+export async function fileStamp(file: string): Promise<string | null> {
+  try {
+    const st = await fs.stat(file)
+    return `${st.mtimeMs}:${st.size}`
+  } catch {
+    return null
+  }
+}
+
 /** Copy a file that is there but can't be used (cut off, or not what it should be) to
  *  `<name>.damaged-<time><ext>` beside it, before the next save replaces it. Once per
  *  damaged file: a second look at the same bytes doesn't copy again. Never throws —

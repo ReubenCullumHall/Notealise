@@ -53,7 +53,8 @@ import {
 
 let root = ''
 const onDisk = async (): Promise<Workspace> =>
-  JSON.parse(await fs.readFile(path.join(root, '.mdnotes/workspace.json'), 'utf8')) as Workspace
+  // without the `_sync` mark the file carries since 2026-12-10 (main/syncFiles.ts) — it isn't part of the picture
+  (({ _sync, ...ws }) => ws)(JSON.parse(await fs.readFile(path.join(root, '.mdnotes/workspace.json'), 'utf8'))) as Workspace
 /** The file once it says what memory says — a pin or a new order is written a
  *  moment after it is made (the debounce), so the file is waited for, not read at once. */
 async function saved(): Promise<Workspace> {
