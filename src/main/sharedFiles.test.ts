@@ -12,7 +12,7 @@ import path from 'node:path'
 const userData = path.join(os.tmpdir(), `notealise-shared-test-${process.pid}`)
 vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 
-const { setVaultRoot } = await import('./vault')
+const { renameWithRetry, setVaultRoot } = await import('./vault')
 const { getSettingsForWindow, setSettings } = await import('./settings')
 const { getWorkspace, resetWorkspaceForVaultSwitch, trashEntries, updateEntries } = await import('./workspace')
 const { withSpacePatch, withSpaceRenamed } = await import('../shared/settings')
@@ -326,10 +326,13 @@ async function otherOnThisVersion(name: 'settings' | 'workspace', change: (v: an
   stampChanges(mine, all, before, after, keyOf, Date.now() + clock, OTHER)
   const tmp = `${ownFile}.tmp`
   await fs.writeFile(tmp, JSON.stringify(toSyncFile(OTHER, mine, Date.now())))
-  await fs.rename(tmp, ownFile)
+  // As the real app does (writeFileAtomic): on Windows a replace is refused for a moment while
+  // the app here is reading the file, so it retries. A bare fs.rename made this stand-in crash
+  // about one run in three on Windows (2026-12-10) — the stand-in failing, not a row lost.
+  await renameWithRetry(tmp, ownFile)
   const tmp2 = mdnotes(`${name}.json.other.tmp`)
   await fs.writeFile(tmp2, JSON.stringify(withMark(valueOf(mergeLeaves(all, mine)) as Record<string, unknown>), null, 2))
-  await fs.rename(tmp2, mdnotes(`${name}.json`))
+  await renameWithRetry(tmp2, mdnotes(`${name}.json`))
 }
 const sp = (v: any, folder: string): any => v.spaces.find((s: { folder: string }) => s.folder === folder)
 
