@@ -18,6 +18,7 @@ import type { Layer } from './palette'
 import { blockIdOf, blockLineOf } from '../../../shared/blocks'
 import { scanLinks } from '../../../shared/links'
 import { findHeading, linkTargets, targetAtLine } from './blockIds'
+import { lineOfAnchor } from '../headingMatch'
 import { flashLines } from './blockFlash'
 import { relinkClosed, relinkOpen } from './relink'
 import { openTogglesAround } from './toggleList'
@@ -464,7 +465,10 @@ export function CodeEditor({
     const doc = view.state.doc
     let found: number | null = null
     const id = blockIdOf(revealHeading)
-    if (id) {
+    const byLine = lineOfAnchor(revealHeading) // Go to a heading
+    if (byLine !== null) {
+      found = byLine <= doc.lines ? byLine : null
+    } else if (id) {
       found = blockLineOf(doc.toString(), id)
     } else {
       // By its words, or by the path of headings above it when another heading
@@ -476,8 +480,11 @@ export function CodeEditor({
     // it would have been anyway. Silently landing at the start beats an error
     // about a heading the user can simply see isn't there.
     if (found === null) return
-    const line = doc.line(found)
-    const end = doc.line(targetAtLine(view.state, found)?.endLine ?? found)
+    // A heading inside a closed toggle is opened to, as Find does — the caret went into hidden lines
+    // (bug scan 2026-12-11, item 10). Opening edits only the toggle's own line, so `found` still holds.
+    openTogglesAround(view, doc.line(found).from)
+    const line = view.state.doc.line(found)
+    const end = view.state.doc.line(targetAtLine(view.state, found)?.endLine ?? found)
     view.dispatch({
       selection: { anchor: line.from },
       effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 24 }),

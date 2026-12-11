@@ -70,7 +70,16 @@ export async function accurateDownload(sender: WebContents): Promise<AccurateDow
     lastSent = now
     if (!sender.isDestroyed()) sender.send(CH.accurateProgress, { received: job.received, total: ACCURATE.bytes })
   }
-  const fh = await fs.open(part, 'w')
+  let fh: Awaited<ReturnType<typeof fs.open>>
+  try {
+    fh = await fs.open(part, 'w')
+  } catch (e) {
+    // Before the try below, a refusal here left `active` set, and every later try answered "busy"
+    // until the app restarted (bug scan 2026-12-11, item 19).
+    clearTimeout(stall)
+    active = null
+    return { ok: false, reason: downloadFailure(e) }
+  }
   try {
     const res = await fetchTriedTwice(fetch, ACCURATE.url, { signal: controller.signal, credentials: 'omit', redirect: 'follow' })
     if (!res.ok || !res.body) return { ok: false, reason: 'failed' }

@@ -1,5 +1,5 @@
 import { app, net } from 'electron'
-import { createWriteStream, promises as fs } from 'node:fs'
+import { createWriteStream, promises as fs, rmSync } from 'node:fs'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
@@ -152,6 +152,13 @@ async function freeTargetPath(version: string): Promise<string> {
  * cost is that clicking Download twice fetches twice; the alternative was
  * trusting bytes the app did not write, at a path anyone could predict.
  */
+/** The half-downloaded file, while a download runs — removed at quit, which a download's own clean-up
+ *  never reaches (it was left in Downloads; bug scan 2026-12-11, item 19). */
+let partInFlight: string | null = null
+export function dropPartialDmg(): void {
+  if (partInFlight) rmSync(partInFlight, { force: true })
+}
+
 export async function downloadMacDmg(
   release: FeedRelease,
   onProgress: (percent: number) => void
@@ -163,6 +170,7 @@ export async function downloadMacDmg(
 
   const part = `${dest}.part`
   await fs.rm(part, { force: true })
+  partInFlight = part
 
   // A download that stops arriving is given up on, rather than sitting on
   // "downloading" for ever while every Download press returned the same stuck
@@ -236,5 +244,6 @@ export async function downloadMacDmg(
     throw e
   } finally {
     clearTimeout(stall)
+    if (partInFlight === part) partInFlight = null
   }
 }

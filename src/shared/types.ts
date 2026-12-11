@@ -171,7 +171,8 @@ export interface VaultApi {
   pickVault(): Promise<string | null>
   /** Recursive tree of the vault (folders first, then alphabetical). */
   listTree(): Promise<TreeNode[]>
-  readNote(path: string): Promise<string>
+  /** `opened`: read to show it in a tab (Earlier versions then remembers what it said). */
+  readNote(path: string, opened?: boolean): Promise<string>
   /** Raw bytes of a vault file, for rendering an image inline in the editor. */
   readAsset(path: string): Promise<Uint8Array>
   /** The address to give an <img> or <video> for a vault file — main
@@ -222,8 +223,9 @@ export interface VaultApi {
   notesMentioning(needles: string[]): Promise<string[]>
   /** Appearance settings for the active vault (or cached defaults if none). */
   getSettings(): Promise<AppSettings>
-  /** Merge a partial settings change; persists and returns the full result. */
-  setSettings(partial: Partial<AppSettings>): Promise<AppSettings>
+  /** Merge a partial settings change; persists and returns the full result. `base`: the window's copy the
+   *  change was worked out from, when it may not have caught up with the last save's answer yet. */
+  setSettings(partial: Partial<AppSettings>, base?: AppSettings): Promise<AppSettings>
   /** True while the open vault's settings.json exists but couldn't be read, so the window was
    *  handed stand-in settings: every save is refused until getSettings reads the real file. */
   settingsHeld(): Promise<boolean>

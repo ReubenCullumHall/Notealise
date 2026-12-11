@@ -21,7 +21,9 @@ import { backlinksFor, dirName, resolveLink, type LinkRow, type NoteRef, type Re
 // ---------------------------------------------------------------------------
 /** Case-insensitive comparison of two vault paths. Both platforms this app ships
  *  on are case-insensitive filesystems, so `[[waves]]` must find `Waves.md`. */
-const eq = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+// One change on purpose since it was frozen: accents written two ways are the same name (bug scan
+// 2026-12-11, item 14) — the look-up in links.ts folds them, so the walk does too.
+const eq = (a: string, b: string): boolean => a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase()
 
 /** How many leading path segments `a` and `b` share. Used to prefer the nearest
  *  note when several answer to the same title. */

@@ -159,7 +159,9 @@ function rangeMarkdown(state: EditorState, start: number, end: number): string {
       // Closed with the opening fence's own marks — the block's last line is not a fence when
       // the block was never closed, and that line was copied in its place (bug scan 2026-12-07).
       const close = closingFence(state, n)
-      if (!close || to < close.from) tail = tail + '\n' + fenceMarks(fence.text)
+      // Ending AT the closing fence's line (a triple-click takes the line break) leaves the fence out
+      // too (bug scan 2026-12-11, item 12) — the copy already ends with that line break.
+      if (!close || to <= close.from) tail = tail + (to === close?.from ? '' : '\n') + fenceMarks(fence.text)
       break
     }
     if (n.name === 'Table' && from > n.from) {
@@ -187,7 +189,7 @@ function rangeMarkdown(state: EditorState, start: number, end: number): string {
     if (n.name === 'FencedCode') {
       if (from < n.from && to > n.from) {
         const close = closingFence(state, n)
-        if (!close || to < close.from) tail = tail + '\n' + fenceMarks(doc.lineAt(n.from).text)
+        if (!close || to <= close.from) tail = tail + (to === close?.from ? '' : '\n') + fenceMarks(doc.lineAt(n.from).text)
       }
       break
     }

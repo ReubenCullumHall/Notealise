@@ -11,6 +11,7 @@ import { folderPlan, type FolderPlan } from './print/folder'
 import { prepareFolder } from './print/folderPage'
 import { clearAssetCaches } from './editor/assetCache'
 import { forgetChanged } from './searchCache'
+import { setVaultSwitchGuard } from './vaultSwitch'
 import { checkMainIsCurrent } from './boot'
 import { encodeTarget, indexEmbeds, isDocFilename, kindForFilename, repointFileLinks, resolveVaultPath } from '../../shared/attachments'
 import { docExt, docViewOf, isListedDoc } from '../../shared/docs'
@@ -93,7 +94,7 @@ import {
   type TabLayout
 } from './tabs/model'
 import { applySettings, resolveTheme } from './settings/model'
-import { indexFingerprint, keepNoteRefs, liveIndex, noteRefs, uniqueName } from './links/model'
+import { copyLinkName, indexFingerprint, keepNoteRefs, liveIndex, noteRefs } from './links/model'
 import { forbiddenIn, sanitizeFilename } from '../../shared/filenames'
 import { cleanIpcError } from './ipcError'
 import { PathBar } from './PathBar'
@@ -149,7 +150,7 @@ import type { SearchHit } from './Search'
 import { JumpToNote } from './JumpToNote'
 import { HeadingJump } from './HeadingJump'
 import { Shortcuts } from './Shortcuts'
-import { headingsOf, type HeadingRow } from './headingMatch'
+import { headingsOf, lineAnchor, type HeadingRow } from './headingMatch'
 import { EMPTY_NAV, leave, pushBack, pushForward, renameInNav, stepBack, stepForward, type NavHistory } from './tabs/navHistory'
 import { rememberClosed, renameInClosed, takeClosed, type ClosedTab } from './tabs/closedTabs'
 import { copyText } from './editor/copyBlockLink'
@@ -647,6 +648,10 @@ export default function App(): React.JSX.Element {
    *  over it. The map is empty by then, so disk keeps the stale version and the
    *  newer one survives only in the editor buffer — until the user quits. */
   const flushing = useRef<Promise<void> | null>(null)
+  /** Notes whose save is on its way right now. Their typing has left `dirtyRef` but isn't on disk yet,
+   *  so an outside change read meanwhile must not replace what the editor shows (bug scan 2026-12-11,
+   *  item 7). */
+  const savingRef = useRef(new Set<string>())
 
   const flush = useCallback((): Promise<void> => {
     if (saveTimer.current) {
@@ -662,6 +667,7 @@ export default function App(): React.JSX.Element {
           if (!dirtyRef.current.has(path)) dirtyRef.current.set(path, text)
           continue
         }
+        savingRef.current.add(path)
         try {
           await window.api.writeNote(path, text)
           // Keep "Search notes" up to date with what was just saved. Its copy of
@@ -688,6 +694,8 @@ export default function App(): React.JSX.Element {
               if (dirtyRef.current.get(path) === text) flash(`Save failed: ${why}`)
             }, 3000)
           } else flash(`Save failed: ${why}`)
+        } finally {
+          savingRef.current.delete(path)
         }
       }
     }
@@ -749,12 +757,15 @@ export default function App(): React.JSX.Element {
     loadingRef.current.add(path)
     let text = ''
     try {
-      text = await window.api.readNote(path)
+      text = await window.api.readNote(path, true)
     } catch {
       text = '' // unreadable (gone, or not yet written) — show it empty
     } finally {
       loadingRef.current.delete(path)
     }
+    // Typing whose save failed after its tab closed is still waiting (dropDoc): show that, not the file.
+    const unsaved = dirtyRef.current.get(path)
+    if (unsaved !== undefined) text = unsaved
     docsRef.current.set(path, text)
     countNow(path, text)
     setVersions((v) => ({ ...v, [path]: (v[path] ?? 0) + 1 }))
@@ -790,6 +801,8 @@ export default function App(): React.JSX.Element {
   vaultNow.current = vault
   const settingsBatch = useRef<{
     partial: Partial<AppSettings>
+    /** the window's copy when the batch began — what its changes were worked out from */
+    base: AppSettings
     vault: string | null
     waiters: { resolve: (s: AppSettings) => void; reject: (e: unknown) => void }[]
   } | null>(null)
@@ -803,7 +816,7 @@ export default function App(): React.JSX.Element {
       return
     }
     settingsSaving.current = true
-    window.api.setSettings(batch.partial).then(
+    window.api.setSettings(batch.partial, batch.base).then(
       (next) => {
         settingsSaving.current = false
         setSettings(next)
@@ -831,7 +844,7 @@ export default function App(): React.JSX.Element {
           // A batch left over from another vault is dropped by the pump; this
           // one replaces it as the next to send.
           b?.waiters.forEach((w) => w.reject(new Error('vault changed before this settings change was saved')))
-          settingsBatch.current = { partial, vault: vaultNow.current, waiters: [{ resolve, reject }] }
+          settingsBatch.current = { partial, base: settingsRef.current, vault: vaultNow.current, waiters: [{ resolve, reject }] }
         }
         pumpSettings()
       }),
@@ -897,6 +910,22 @@ export default function App(): React.JSX.Element {
     }
   }, [])
 
+  /** After a move the app made itself, re-read the links of exactly the notes it
+   *  moved. The watcher stays quiet about the app's own moves, so the links list
+   *  kept each one under its OLD path — and a tab closed at the new path is read
+   *  there too — so after archiving the note you're in and pressing Undo, its
+   *  backlink showed twice (found 2026-10-26). A path that is gone comes back
+   *  empty, which drops its row. (Every rename too, through `followRename`: a note nothing linked
+   *  to kept its links under its old name, and a later rename of a note IT links to missed them —
+   *  bug scan 2026-12-11, item 11.) */
+  const rescanMoved = useCallback((from: string, to: string): void => {
+    const under = (p: string, root: string): boolean => p === root || p.startsWith(root + '/')
+    const olds = linkRowsRef.current.map((r) => r.path).filter((p) => under(p, from) || under(p, to))
+    const news = olds.map((p) => (under(p, from) ? to + p.slice(from.length) : p))
+    const paths = [...new Set([...olds, ...news, ...(/\.md$/i.test(to) ? [to] : [])])]
+    if (paths.length) void rescanLinks(paths)
+  }, [rescanLinks])
+
   /** Let go of a note that has just left the strip: write anything unsaved (a
    *  tab closing is not a way to discard edits, and the 400ms autosave may not
    *  have fired), then drop its loaded copy. */
@@ -923,7 +952,13 @@ export default function App(): React.JSX.Element {
         ).then(
           // its row follows this save too, as in `flush`
           () => setTree((t) => withNoteSaved(t, path, notePreview(pending), Date.now())),
-          (e: Error) => flash(`Save failed: ${e.message}`)
+          (e: Error) => {
+            // Kept, as `flush` keeps an open note's: the next save tries again, the note shows it if
+            // reopened (loadDoc), and a quit writes it to a "Recovered" note. Dropping it here lost the
+            // typing for good (bug scan 2026-12-11, item 3).
+            if (!dirtyRef.current.has(path)) dirtyRef.current.set(path, pending)
+            flash(`Save failed: ${e.message}`)
+          }
         )
       }
       // Earlier versions on "When you close the note" (the default): keep the note
@@ -1013,10 +1048,12 @@ export default function App(): React.JSX.Element {
       moveDocEdits(map)
       remapWordCounts(map)
       setVersions((v) => remapRecord(v, map))
-      applyLayout(renamePath(layoutRef.current, oldPath, newRel))
-      // Back / Forward and Reopen closed note follow it too.
+      // Back / Forward and Reopen closed note follow it too — BEFORE the layout changes: applyLayout
+      // took the renamed note on screen for somewhere new you went, and emptied Forward (bug scan
+      // 2026-12-11, item 19).
       navRef.current = renameInNav(navRef.current, oldPath, newRel)
       if (navLast.current) navLast.current = map(navLast.current)
+      applyLayout(renamePath(layoutRef.current, oldPath, newRel))
       closedRef.current = renameInClosed(closedRef.current, oldPath, newRel)
       // The voice note on the tape, if its note is the one that moved.
       deckNoteMoved(oldPath, newRel)
@@ -1173,6 +1210,7 @@ export default function App(): React.JSX.Element {
       },
       onRenameSpace: async (from, to) => {
         try {
+          await flush() // typing waiting or on its way is written under the old name first, or a save still out recreates it there (bug scan 2026-12-11, item 4)
           const actual = await window.api.renameEntry(from, to)
           await loadTree()
           await loadWorkspace() // main re-keys the entry and its descendants
@@ -1240,7 +1278,7 @@ export default function App(): React.JSX.Element {
       onOpenArchive: () => openArchiveRef.current(),
       onArchiveSpace: (folder) => archiveSpaceRef.current(folder)
     }),
-    [loadTree, loadWorkspace, flash, remapOpen, forgetIfInside, vault]
+    [loadTree, loadWorkspace, flash, flush, remapOpen, forgetIfInside, vault]
   )
 
   /** Open a note. A plain sidebar click REPLACES the focused note — the strip
@@ -1737,7 +1775,18 @@ export default function App(): React.JSX.Element {
 
   /** File → Reopen Closed Note (Cmd/Ctrl+Shift+T): the last tab you closed, back
    *  in its old place in the strip and its own space (tabs/closedTabs.ts). */
-  const reopenClosed = useCallback(async (): Promise<void> => {
+  /** One reopen at a time: a second press while the first is still switching space took the next
+   *  closed note and switched again under it, and the first tab landed in the wrong strip (bug scan
+   *  2026-12-11, item 19). */
+  const reopening = useRef<Promise<void>>(Promise.resolve())
+  const reopenClosed = useCallback((): Promise<void> => {
+    const next = reopening.current.then(reopenOne, reopenOne)
+    reopening.current = next
+    return next
+  }, [])
+  const reopenOne = async (): Promise<void> => reopenClosedNow.current()
+  const reopenClosedNow = useRef<() => Promise<void>>(async () => {})
+  reopenClosedNow.current = async (): Promise<void> => {
     // Open here, or in another space's tabs. Not the stash under THIS space's name:
     // that is the copy taken when you last left it, and goes stale once you're back.
     const here = settingsRef.current.activeSpaceFolder
@@ -1757,7 +1806,7 @@ export default function App(): React.JSX.Element {
     if (before && l.tabs.includes(before) && before !== p) l = moveTab(l, p, before)
     applyLayout(l)
     if (!docsRef.current.has(p)) await loadDoc(p)
-  }, [enterSpace, applyLayout, loadDoc, flash])
+  }
 
   /** The sidebar tape player's arrow: back to the note it is playing from —
    *  its space, its tab (opened again if it was closed), the voice note itself
@@ -2490,9 +2539,9 @@ export default function App(): React.JSX.Element {
         await flush()
         await loadTree()
         void rescanLinks()
-      }
+      } else rescanMoved(from, to) // nothing linked to it: its own links still sit under the old name
     },
-    [flush, onDocChange, flash, rescanLinks, loadTree]
+    [flush, onDocChange, flash, rescanLinks, rescanMoved, loadTree]
   )
 
   /**
@@ -3042,9 +3091,11 @@ export default function App(): React.JSX.Element {
           else applyLayout(closeTab(layoutRef.current, p))
           continue
         }
-        if (dirtyRef.current.has(p)) continue // don't clobber unsaved edits
+        if (dirtyRef.current.has(p) || savingRef.current.has(p)) continue // don't clobber unsaved edits
         try {
           const text = await window.api.readNote(p)
+          // Typing (or a save) that started while the file was being read wins, as above.
+          if (dirtyRef.current.has(p) || savingRef.current.has(p)) continue
           docsRef.current.set(p, text)
           countNow(p, text)
           setVersions((v) => ({ ...v, [p]: (v[p] ?? 0) + 1 }))
@@ -3079,12 +3130,8 @@ export default function App(): React.JSX.Element {
     [flash, loadTree]
   )
 
-  const pick = async (): Promise<void> => {
-    // Captured before the await: true only for the very first "Choose folder…"
-    // pick, never for "Switch folder" in Settings, which only exists once a
-    // vault is already open. That's what keeps the splash a startup moment
-    // rather than something a mid-session vault switch retriggers.
-    const firstRun = !vault
+  /** Save what belongs to this folder before another opens; false (and said) when something couldn't be. */
+  const saveBeforeSwitch = async (): Promise<boolean> => {
     // A recording, or a voice note waiting for its note, is saved into THIS
     // folder before another can open — the same save a quit does. Main switches
     // the moment a folder is picked, so a recording stopped by the switch went
@@ -3096,7 +3143,7 @@ export default function App(): React.JSX.Element {
       const still = recorderStatus()
       if (still && still.phase !== 'ready') {
         flash('Couldn’t save the recording — save it before switching folder.')
-        return
+        return false
       }
     }
     // A text or CSV file's change the same way: main switches the moment a folder
@@ -3104,8 +3151,29 @@ export default function App(): React.JSX.Element {
     await flushDocEdits()
     if (docEditsOwed().length) {
       flash('Couldn’t save a change to a file. Close it in the other program before switching folder.')
-      return
+      return false
     }
+    return true
+  }
+  // Settings → More's two reloads ask the same first (vaultSwitch.ts) — and typing too, which a reload
+  // would otherwise save after main has already moved to the test folder.
+  setVaultSwitchGuard(async () => {
+    if (!(await saveBeforeSwitch())) return false
+    await flush()
+    if (dirtyRef.current.size) {
+      flash('Couldn’t save a note — fix that before switching folder.')
+      return false
+    }
+    return true
+  })
+
+  const pick = async (): Promise<void> => {
+    // Captured before the await: true only for the very first "Choose folder…"
+    // pick, never for "Switch folder" in Settings, which only exists once a
+    // vault is already open. That's what keeps the splash a startup moment
+    // rather than something a mid-session vault switch retriggers.
+    const firstRun = !vault
+    if (!(await saveBeforeSwitch())) return
     const v = await window.api.pickVault()
     if (v) {
       forgetAllDocEdits()
@@ -3116,6 +3184,11 @@ export default function App(): React.JSX.Element {
       applyLayout(EMPTY_LAYOUT, true)
       docsRef.current.clear()
       dirtyRef.current.clear()
+      // Back, Forward and Reopen Closed Note name notes by vault-relative path too: kept, they opened
+      // the new folder's same-named note (bug scan 2026-12-11, item 16).
+      navRef.current = EMPTY_NAV
+      navLast.current = null
+      closedRef.current = []
       // A different vault's links are a different graph — keeping the old rows
       // would show backlinks from notes that aren't here.
       setLinkRows([])
@@ -3508,6 +3581,7 @@ export default function App(): React.JSX.Element {
       const toSpace = spaceFolderOf(toDir, places)
       // An edited text or CSV file's waiting change is saved where it is before it moves.
       await flushDocEdits()
+      await flush() // typing waiting or on its way is written under the old name first, or a save still out recreates it there (bug scan 2026-12-11, item 4)
 
       const landed: string[] = []
       // What went into ANOTHER folder, and how each one was filed before — what the notice's
@@ -3669,6 +3743,7 @@ export default function App(): React.JSX.Element {
         const taken = shifted.find((m) => now.includes(m.from.toLowerCase()) && !going.has(m.from.toLowerCase()))
         if (taken) throw new Error(`Something called “${stripMd(nameOf(taken.from))}” is back in that folder, so nothing was moved back.`)
       }
+      await flush() // typing waiting or on its way is written under the old name first, or a save still out recreates it there (bug scan 2026-12-11, item 4)
       const back: { from: string; actual: string }[] = []
       // Leaving the place you're looking at shrinks away; arriving grows in — as the move did.
       markDeleted(shifted.filter((m) => spaceFolderOf(m.to, places) !== spaceFolderOf(m.from, places)).map((m) => m.to))
@@ -3814,20 +3889,6 @@ export default function App(): React.JSX.Element {
     return { dir: fallback, known: false }
   }
 
-  /** After a move the app made itself, re-read the links of exactly the notes it
-   *  moved. The watcher stays quiet about the app's own moves, so the links list
-   *  kept each one under its OLD path — and a tab closed at the new path is read
-   *  there too — so after archiving the note you're in and pressing Undo, its
-   *  backlink showed twice (found 2026-10-26). A path that is gone comes back
-   *  empty, which drops its row. */
-  const rescanMoved = (from: string, to: string): void => {
-    const under = (p: string, root: string): boolean => p === root || p.startsWith(root + '/')
-    const olds = linkRowsRef.current.map((r) => r.path).filter((p) => under(p, from) || under(p, to))
-    const news = olds.map((p) => (under(p, from) ? to + p.slice(from.length) : p))
-    const paths = [...new Set([...olds, ...news, ...(/\.md$/i.test(to) ? [to] : [])])]
-    if (paths.length) void rescanLinks(paths)
-  }
-
   /** Put entries in the archive. Each MOVES into the archive's folder (made if
    *  it isn't there yet), keeping its name — " (2)" if the archive already has
    *  one — and remembers where it came from. Newest go to the top of the
@@ -3837,6 +3898,7 @@ export default function App(): React.JSX.Element {
       const landed: { from: string; to: string }[] = []
       void run(async () => {
         await flushDocEdits()
+        await flush() // typing waiting or on its way is written under the old name first, or a save still out recreates it there (bug scan 2026-12-11, item 4)
         const arch = settingsRef.current.archive.folder
         // Already in the archive, or inside something else being archived: skip.
         const tops = paths.filter(
@@ -4055,6 +4117,7 @@ export default function App(): React.JSX.Element {
     onLanded?: (landed: string[]) => void
   ): Promise<void> =>
     run(async () => {
+      await flush() // typing waiting or on its way is written under the old name first, or a save still out recreates it there (bug scan 2026-12-11, item 4)
       const ws = await window.api.getWorkspace()
       const homeOf = (p: string): { dir: string; known: boolean } =>
         into !== undefined ? { dir: into, known: true } : putBackDir(p, ws.entries)
@@ -4293,6 +4356,7 @@ export default function App(): React.JSX.Element {
     void run(async () => {
       if (!paths.length) return
       await flushDocEdits()
+      await flush() // typing waiting or on its way is written under the old name first, or a save still out recreates it there (bug scan 2026-12-11, item 4)
       markDeleted(paths)
       setWorkspace(await window.api.trashEntries(paths))
       const t = await loadTree()
@@ -4542,7 +4606,8 @@ export default function App(): React.JSX.Element {
    *  the way the `[[` picker would name it (the path only when another note
    *  shares the name), ready to paste into any note. */
   const copyNoteLink = (p: string): void => {
-    const name = uniqueName(vaultNotes, { path: p, title: titleOf(p), kind: 'note' })
+    const name = copyLinkName(vaultNotes, { path: p, title: titleOf(p), kind: 'note' })
+    if (name === null) return flash('A link can’t reach this note while its name has [[ or ]] in it. Rename it to link to it.')
     void copyText(`[[${name}]]`).then((ok) => flash(ok ? 'Link copied — paste it into any note' : "Couldn't copy the link"))
   }
 
@@ -4666,6 +4731,7 @@ export default function App(): React.JSX.Element {
       const next = await ask('Rename', shown)
       if (next == null || !next.trim() || next.trim() === shown) return
       await flushDocEdits() // an edit waiting to be saved goes to the file's old name first
+      await flush() // typing waiting or on its way is written under the old name first, or a save still out recreates it there (bug scan 2026-12-11, item 4)
       const typed = next.trim()
       // Sanitised HERE as well as in main, because this is where the name is
       // joined onto a path: a `/` typed in the box would otherwise read as a
@@ -4999,10 +5065,12 @@ export default function App(): React.JSX.Element {
         !e.ctrlKey &&
         !e.metaKey &&
         !e.shiftKey &&
-        (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
-        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
       ) {
         e.preventDefault()
+        // In a box the key does nothing — but left alone, the menu answered it and went Back
+        // mid-rename (bug scan 2026-12-11, item 19). A text box has no Alt+arrow of its own off a Mac.
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
         e.stopPropagation()
         if (!e.repeat) void goStep(e.key === 'ArrowLeft' ? -1 : 1)
         return
@@ -5480,6 +5548,7 @@ export default function App(): React.JSX.Element {
       // Same as the sidebar's Rename: the typed title is ONE name, never a path.
       const safeTitle = sanitizeFilename(title).name
       const fname = safeTitle.toLowerCase().endsWith('.md') ? safeTitle : `${safeTitle}.md`
+      await flush() // typing waiting or on its way is written under the old name first, or a save still out recreates it there (bug scan 2026-12-11, item 4)
       renamingRef.current.add(path)
       let actualRel: string
       try {
@@ -6070,7 +6139,7 @@ export default function App(): React.JSX.Element {
           onClosed={headingPopClosed}
           onClose={closeHeadingPop}
           onGo={(row) => {
-            requestHeading(headingPop.path, row.anchor)
+            requestHeading(headingPop.path, lineAnchor(row.line)) // by line: see lineAnchor
             closeHeadingPop()
           }}
         />

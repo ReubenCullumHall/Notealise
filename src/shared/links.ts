@@ -240,7 +240,13 @@ function parseInner(inner: string, from: number, to: number): WikiLink | null {
 
 /** Case-insensitive comparison of two vault paths. Both platforms this app ships
  *  on are case-insensitive filesystems, so `[[waves]]` must find `Waves.md`. */
-const eq = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+const eq = (a: string, b: string): boolean => fold(a) === fold(b)
+
+/** A name as links compare it: lower case, and accents written one way. A Mac's Finder (and many zips)
+ *  name a file "Café" with the accent as a separate mark, while typing gives one letter: they look the
+ *  same and differ byte for byte, so a typed `[[Café]]` never found the note and each click made
+ *  "Café (2)" (bug scan 2026-12-11, item 14). */
+const fold = (s: string): string => s.normalize('NFC').toLowerCase()
 
 /** How many leading path segments `a` and `b` share. Used to prefer the nearest
  *  note when several answer to the same title. */
@@ -271,9 +277,9 @@ function sharedDepth(a: string, b: string): number {
  *  added to after it was first used. */
 interface NoteLookup {
   size: number
-  /** by lower-cased title */
+  /** by title, as `fold` writes it */
   byTitle: Map<string, NoteRef[]>
-  /** by lower-cased path */
+  /** by path, as `fold` writes it */
   byPath: Map<string, NoteRef[]>
   /** the notes (never folders) with a `#` in their name */
   hashed: NoteRef[]
@@ -294,8 +300,8 @@ function lookupFor(notes: NoteRef[]): NoteLookup {
     else map.set(key, [n])
   }
   for (const n of notes) {
-    add(byTitle, n.title.toLowerCase(), n)
-    add(byPath, n.path.toLowerCase(), n)
+    add(byTitle, fold(n.title), n)
+    add(byPath, fold(n.path), n)
     if (n.kind !== 'dir' && n.title.includes('#')) hashed.push(n)
   }
   const made = { size: notes.length, byTitle, byPath, hashed }
@@ -317,6 +323,29 @@ function lookupFor(notes: NoteRef[]): NoteLookup {
  * (built from a directory walk) and in the editor (built from the sidebar tree).
  */
 export function resolveLink(link: WikiLink, notes: NoteRef[], fromPath: string): Resolution {
+  const r = resolveLinkAsWritten(link, notes, fromPath)
+  // `[[C# basics]]` for a note made since 2026-12-11, when a `#` in a new name became `-` (filenames.ts:
+  // "C- basics"): read as note "C", heading "basics", it found nothing. Only when that finds nothing,
+  // so a real heading link (`[[Waves#Speed]]`) still goes to its heading.
+  if (r.kind === 'missing' && link.target && link.heading !== null && !link.heading.startsWith('^')) {
+    // The parser trims both halves ("C" + "basics"), so the name is matched half by half around a `-`,
+    // as the `#` rule below matches around a `#`.
+    const heading = sanitizeFilename(link.heading).name
+    const want = sanitizeFilename(link.target.slice(link.target.lastIndexOf('/') + 1)).name
+    const dir = link.target.includes('/') ? link.target.slice(0, link.target.lastIndexOf('/') + 1) : ''
+    for (const n of notes) {
+      if (n.kind === 'dir' || !n.title.includes('-')) continue
+      for (let i = n.title.indexOf('-'); i !== -1; i = n.title.indexOf('-', i + 1)) {
+        if (!eq(n.title.slice(0, i).trim(), want) || !eq(n.title.slice(i + 1).trim(), heading)) continue
+        const whole = resolveLinkAsWritten({ ...link, target: dir + n.title, heading: null }, notes, fromPath)
+        if (whole.kind === 'note') return whole
+      }
+    }
+  }
+  return r
+}
+
+function resolveLinkAsWritten(link: WikiLink, notes: NoteRef[], fromPath: string): Resolution {
   if (!link.target) {
     return { kind: 'self', heading: link.heading ?? '' }
   }
@@ -380,8 +409,8 @@ export function resolveLink(link: WikiLink, notes: NoteRef[], fromPath: string):
     // first and win), then inside this note's own space, then each of those as
     // a real FILENAME (see `asFilename`).
     const byPath = (dirPath: string, notePath: string): NoteRef[] => [
-      ...(look.byPath.get(dirPath.toLowerCase()) ?? NONE).filter((n) => n.kind === 'dir'),
-      ...(look.byPath.get(notePath.toLowerCase()) ?? NONE).filter((n) => n.kind !== 'dir')
+      ...(look.byPath.get(fold(dirPath)) ?? NONE).filter((n) => n.kind === 'dir'),
+      ...(look.byPath.get(fold(notePath)) ?? NONE).filter((n) => n.kind !== 'dir')
     ]
     candidates = byPath(target, withMd)
     if (candidates.length === 0 && homeSpace) candidates = byPath(inSpace(target), inSpace(withMd))
@@ -390,10 +419,10 @@ export function resolveLink(link: WikiLink, notes: NoteRef[], fromPath: string):
       candidates = byPath(asFilename(inSpace(target)), asFilename(inSpace(withMd)))
     }
   } else {
-    candidates = look.byTitle.get(target.toLowerCase()) ?? NONE
+    candidates = look.byTitle.get(fold(target)) ?? NONE
     if (candidates.length === 0) {
       const safe = asFilename(target)
-      candidates = look.byTitle.get(safe.toLowerCase()) ?? NONE
+      candidates = look.byTitle.get(fold(safe)) ?? NONE
     }
   }
 
@@ -537,7 +566,7 @@ export function rewriteLinks(text: string, docPath: string, from: string, to: st
   // into it goes with it. Path links (`[[Physics/Waves]]`, which the `[[` list
   // writes for another space) used to be left pointing at the old folder, went
   // dashed, and a click made an empty note there (bug scan 2026-10-27).
-  const inside = (p: string): boolean => eq(p, from) || p.toLowerCase().startsWith(from.toLowerCase() + '/')
+  const inside = (p: string): boolean => eq(p, from) || fold(p).startsWith(fold(from) + '/')
 
   // A bare title is written when it still finds the moved note from here. When
   // another note nearer this one already has the new name ("Notes", "Week 1"),
@@ -571,7 +600,11 @@ export function rewriteLinks(text: string, docPath: string, from: string, to: st
     // Keep the shape the user wrote: a path link stays a path link, an alias
     // survives untouched (it's their words, not the note's name), and a heading
     // rides along.
-    const target = l.target.includes('/') ? stripMd(moved) : titleOrPath(moved)
+    let target = l.target.includes('/') ? stripMd(moved) : titleOrPath(moved)
+    // A new name ending in `]` ("Plan [v2]") would end the link inside the name — `[[Plan [v2]]]` reads
+    // as "Plan [v2" — so it is written as the whole path with its `.md`, which keeps the two apart
+    // (bug scan 2026-12-11, item 15 — the link Copy link writes for such a name).
+    if (target.endsWith(']')) target = moved
     const inner = target + (l.heading ? '#' + l.heading : '') + (l.alias ? '|' + l.alias : '')
     const insert = '[[' + inner + ']]'
     if (insert !== text.slice(l.from, l.to)) edits.push({ from: l.from, to: l.to, insert })

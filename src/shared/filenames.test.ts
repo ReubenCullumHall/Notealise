@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sanitizeFilename } from './filenames'
+import { forbiddenIn, sanitizeFilename } from './filenames'
 
 // Windows' filename rules are applied on BOTH platforms (CLAUDE.md cross-platform
 // rules): a note titled "Q3: Review" created on a Mac must still open when the
@@ -44,6 +44,18 @@ describe('sanitizeFilename', () => {
     expect(sanitizeFilename('con.md').name).toBe('_con.md')
     expect(sanitizeFilename('COM1').name).toBe('_COM1')
     expect(sanitizeFilename('lpt9.txt').name).toBe('_lpt9.txt')
+  })
+
+  it('a # becomes -, so a link can still name a heading inside the note (Reuben, 2026-12-11)', () => {
+    expect(sanitizeFilename('Plan #2')).toEqual({ name: 'Plan -2', changed: true })
+    expect(forbiddenIn('Plan #2')).toEqual(['#'])
+  })
+
+  it('a name starting with a dot gets a _ in front, or it is hidden (bug scan 2026-12-11, item 13)', () => {
+    expect(sanitizeFilename('.NET notes').name).toBe('_.NET notes')
+    expect(sanitizeFilename('.NET notes.md')).toEqual({ name: '_.NET notes.md', changed: true })
+    expect(sanitizeFilename('  .plan').name).toBe('_.plan')
+    expect(sanitizeFilename('v1.2 notes').name).toBe('v1.2 notes') // a dot inside is fine
   })
 
   it('does not escape names that merely start with a reserved word', () => {

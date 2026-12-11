@@ -284,6 +284,14 @@ export function noteSaved(ctx: Ctx, rel: string, text: string): void {
   setSaved(savedKey(ctx, rel), text)
 }
 
+/** The window opened the note at `rel` and it says `text`. Remembered as if our save had put it there —
+ *  unless a save or another program's change is already on record — so a note opened and not typed in
+ *  still leaves a copy when another program writes over it (bug scan 2026-12-11, item 9). */
+export function noteOpened(ctx: Ctx, rel: string, text: string): void {
+  const k = savedKey(ctx, rel)
+  if (!lastSaved.has(k) && !settling.has(k)) setSaved(k, text)
+}
+
 async function readNoteAt(ctx: Ctx, rel: string): Promise<string | null> {
   try {
     return await fs.readFile(path.join(ctx.root, ...rel.split('/')), 'utf8')
@@ -473,23 +481,28 @@ async function noteExists(ctx: Ctx, rel: string | undefined): Promise<boolean> {
 /** Tidy away what has aged out (shared/noteVersions.ts `versionsToDrop` — the
  *  newest copy of a note that is still there stays), and folders left with nothing in them. Also catches folders whose note.json was
  *  lost, so they don't sit there forever. */
-export function sweep(ctx: Ctx): Promise<void> {
-  return serial(async () => {
-    const ix = await load(ctx, true)
-    let names: string[] = []
-    try {
-      names = await fs.readdir(versionsRoot(ctx))
-    } catch {
-      return
-    }
-    const now = Date.now()
-    for (const id of names.filter(isVersionId)) {
+export async function sweep(ctx: Ctx): Promise<void> {
+  const names = await serial(async () => {
+    await load(ctx, true)
+    return fs.readdir(versionsRoot(ctx)).catch(() => [] as string[])
+  })
+  const now = Date.now()
+  // One note's copies per turn: a save waits for its turn here (it keeps its copy first), and behind
+  // the whole tidy-up it waited ~0.5 s with 1,500 notes — a third of what a quit allows for the last
+  // save (bug scan 2026-12-11, item 19).
+  const elsewhere = (): boolean => !!index && index.root !== ctx.root // another notes folder is open now
+  for (const id of names.filter(isVersionId)) {
+    await serial(async () => {
+      if (elsewhere()) return
+      const ix = await load(ctx)
       const versions = await listFolder(ctx, id)
       const drop = new Set(versionsToDrop(versions, now, undefined, await noteExists(ctx, ix.pathOf.get(id))))
       for (const file of drop) await fs.unlink(path.join(folderOf(ctx, id), file)).catch(() => {})
       if (versions.every((v) => drop.has(v.file))) await removeFolder(ctx, ix, id)
-    }
-    ix.newest.clear() // a dropped copy may have been someone's newest
+    })
+  }
+  await serial(async () => {
+    if (!elsewhere()) (await load(ctx)).newest.clear() // a dropped copy may have been someone's newest
   })
 }
 

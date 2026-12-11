@@ -29,6 +29,7 @@ import { useInstalledFonts } from './useInstalledFonts'
 import { claimEscape, escapeClaimed } from './escapeClaims'
 import { searchSettings, type SearchEntry } from './search'
 import { ExtraFeatures } from './ExtraFeatures'
+import { saveBeforeVaultSwitch } from '../vaultSwitch'
 
 /** What a plain settings section needs. Kept free of `spaceActions` so General
  *  and Formatting don't have to carry a dependency only Spaces uses. */
@@ -1221,17 +1222,30 @@ function VaultReset(): React.JSX.Element {
     setReplaying(true)
     // A full reload into the flow, not a live state flip: a boot from scratch
     // is a truer first run. Clearing the saved step stops it resuming wherever
-    // a past mid-flow quit left off instead of starting at Welcome.
-    void window.api
-      .setOnboarded(false)
-      .then(() => window.api.setOnboardingStep(null))
-      .then(() => window.location.reload())
+    // a past mid-flow quit left off instead of starting at Welcome. A recording is
+    // saved first, or it holds the reload and the window closes (vaultSwitch.ts).
+    void saveBeforeVaultSwitch()
+      .then(async (ok) => {
+        if (!ok) return setReplaying(false)
+        await window.api.setOnboarded(false)
+        await window.api.setOnboardingStep(null)
+        window.location.reload()
+      })
+      .catch(() => setReplaying(false))
   }
 
   const [resetting, setResetting] = useState(false)
   const resetTestVault = (): void => {
     setResetting(true)
-    void window.api.resetOnboardingTestVault().then(() => window.location.reload())
+    // Everything of this folder's is saved here first: main switches to the test folder at once, and
+    // the reload's own save would land there (vaultSwitch.ts).
+    void saveBeforeVaultSwitch()
+      .then(async (ok) => {
+        if (!ok) return setResetting(false)
+        await window.api.resetOnboardingTestVault()
+        window.location.reload()
+      })
+      .catch(() => setResetting(false))
   }
 
   return (
@@ -1467,7 +1481,8 @@ function UpdatesSection(): React.JSX.Element {
             )
           : 'An update is ready — restart to apply.'
       case 'error':
-        return `Couldn't check: ${status.message ?? 'unknown error'}`
+        // A download's error says so itself (main/updater.ts plainUpdateError).
+        return status.message?.startsWith('Couldn’t') ? status.message : `Couldn't check: ${status.message ?? 'unknown error'}`
       case 'unsupported':
         return status.message ?? 'Updates are unavailable on this build.'
       default:

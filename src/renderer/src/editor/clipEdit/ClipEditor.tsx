@@ -110,6 +110,10 @@ function ClipEditor({
   onGone: () => void
 }): React.JSX.Element {
   const [rec, setRec] = useState<Recording | null>(null)
+  /** How long the recording was as opened. A take makes `rec` longer; Undo takes the take back out of
+   *  the clip but not out of `rec`, so "untouched" is judged against this — a take, then Undo, then
+   *  Save wrote a new copy of a recording nothing had changed (bug scan 2026-12-11, item 19). */
+  const [openedLength, setOpenedLength] = useState(0)
   const [clip, setClip] = useState<Clip>(wholeClip(0))
   const [past, setPast] = useState<Clip[]>([])
   const [, setFuture] = useState<Clip[]>([])
@@ -160,7 +164,7 @@ function ClipEditor({
   const shown: View = recording
     ? [Math.max(0, len + recNow - LIVE_SPAN), Math.max(len + recNow, Math.min(LIVE_SPAN, Math.max(len, 1)))]
     : (view ?? [0, len])
-  const dirty = rec !== null && (!untouched(clip, rec.duration) || Math.abs(speed - 1) > 1e-3)
+  const dirty = rec !== null && (!untouched(clip, openedLength) || Math.abs(speed - 1) > 1e-3)
 
   // Live values for the drawing loop and the key handler, which outlive renders.
   // The clip's waveform bars, measured once per edit on a fixed grid (bars.ts) —
@@ -194,6 +198,7 @@ function ClipEditor({
         gone.current()
       } else {
         setRec(r)
+        setOpenedLength(r.duration)
         setClip(wholeClip(r.duration))
       }
     })

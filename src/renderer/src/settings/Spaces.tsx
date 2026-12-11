@@ -661,6 +661,9 @@ function NameField({
   onCommit: (v: string) => void
 }): React.JSX.Element {
   const [draft, setDraft] = useState(value)
+  // Escape's blur runs before the reset above re-renders, so onBlur would still see the typed draft
+  // and rename the space's folder to it (bug scan 2026-12-11, item 5).
+  const cancelled = useRef(false)
   return (
     <input
       value={draft}
@@ -676,12 +679,16 @@ function NameField({
         el.addEventListener('mouseup', keep, { once: true })
       }}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => draft.trim() !== value && onCommit(draft.trim())}
+      onBlur={() => {
+        if (cancelled.current) return void (cancelled.current = false)
+        if (draft.trim() !== value) onCommit(draft.trim())
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
         else if (e.key === 'Escape') {
           e.stopPropagation() // don't let it close the settings window
           setDraft(value)
+          cancelled.current = true
           ;(e.target as HTMLInputElement).blur()
         }
       }}

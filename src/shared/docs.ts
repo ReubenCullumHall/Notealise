@@ -118,7 +118,10 @@ function csvCell(v: string, sep: string, firstRow = false): string {
  *  file's own ending back on them and leaves a break inside a cell as it is
  *  (writeTextDoc → applyCsvEol). */
 export function csvText(rows: string[][], shape: CsvShape): string {
-  const body = rows.map((r, i) => r.map((c) => csvCell(c, shape.sep, i === 0)).join(shape.sep)).join('\n')
+  // "The first row" is the first row with more than one cell — a title line or a blank one above
+  // it is passed over at the next open (bug scan 2026-12-11, item 17) — and every row above it.
+  const lead = Math.max(0, rows.findIndex((r) => r.length > 1))
+  const body = rows.map((r, i) => r.map((c) => csvCell(c, shape.sep, i <= lead)).join(shape.sep)).join('\n')
   return shape.endsWithBreak && rows.length ? body + '\n' : body
 }
 

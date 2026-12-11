@@ -13,8 +13,8 @@ import {
 } from './vault'
 import { isArchiveName } from '../shared/settings'
 import { mergeThreeWay, sameValue } from '../shared/mergeShared'
-import { mergeLeaves, stampChanges, valueOf, type KeyOf } from '../shared/stampedState'
-import { deviceId, readShared, syncStamp, withFileChanges, withMark, writeMine } from './syncFiles'
+import { mergeLeaves, stampChanges, valueOf, type KeyOf, type Leaves } from '../shared/stampedState'
+import { deviceId, readShared, syncStamp, SyncFileHeld, withFileChanges, withMark, writeMine } from './syncFiles'
 import { getSettings } from './settings'
 import {
   EMPTY_WORKSPACE,
@@ -76,6 +76,29 @@ export const workspaceKeyOf: KeyOf = (names) => {
   }
 }
 
+/** A folder rearranged here is recorded as ONE change: every note's place in it, stamped together, not
+ *  only the places that moved. Two computers rearranging the same folder at once otherwise each won
+ *  for the notes they had moved, and two notes ended in the same place — an order nobody made (bug
+ *  scan 2026-12-11, item 19). Now the later arrangement wins whole. */
+export function stampWholeFolders(mine: Leaves, known: Leaves, before: Workspace, after: Workspace, t: number, d: string): void {
+  const dirOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '')
+  const moved = new Set<string>()
+  for (const [p, m] of Object.entries(after.entries)) {
+    if (m.order !== undefined && m.order !== before.entries[p]?.order) moved.add(dirOf(p))
+  }
+  if (!moved.size) return
+  let when = t
+  for (const [p, m] of Object.entries(after.entries)) {
+    if (m.order === undefined || !moved.has(dirOf(p))) continue
+    const prev = known.get(orderLeaf(p))
+    if (prev && prev.t >= when) when = prev.t + 1 // after every change it replaces, as stampChanges does
+  }
+  for (const [p, m] of Object.entries(after.entries)) {
+    if (m.order !== undefined && moved.has(dirOf(p))) mine.set(orderLeaf(p), { t: when, d, v: m.order })
+  }
+}
+const orderLeaf = (p: string): string => JSON.stringify(['k:entries', `k:${p}`, 'k:order'])
+
 /** The same naming, in the form mergeThreeWay asks for. */
 const threeWayKeyOf = (at: string[], item: unknown): string | undefined => workspaceKeyOf(at)?.(item)
 
@@ -120,8 +143,19 @@ async function readFile(root: string): Promise<FileRead> {
  *  read in. `keep`: what to answer when there is nothing readable at all, on a RE-read, where a copy
  *  caught half-way through arriving must not empty the bin's list (and isn't damage worth keeping a
  *  copy of). Null = nothing could be read and there was no `keep`... see the end. */
-async function readShared_(root: string, keep?: Workspace): Promise<{ ws: Workspace; sh: Awaited<ReturnType<typeof readShared>> } | null> {
-  const sh = await readShared(root, 'workspace')
+async function readShared_(root: string, keep?: Workspace): Promise<{ ws: Workspace; sh: Awaited<ReturnType<typeof readShared>> | null } | null> {
+  let sh: Awaited<ReturnType<typeof readShared>>
+  try {
+    sh = await readShared(root, 'workspace')
+  } catch (e) {
+    // A computer's sync file is there but held (bug scan 2026-12-11, item 1). A re-read is "not read";
+    // the first read shows workspace.json, the whole as last written, and nothing is written until the
+    // sync files can be read (persist reads them again first).
+    if (!(e instanceof SyncFileHeld)) throw e
+    if (keep) return null
+    const file = await readFile(root)
+    return { ws: typeof file === 'object' ? normalizeWorkspace(file.raw) : { entries: {}, trash: [], recovery: [] }, sh: null }
+  }
   const file = await readFile(root)
   if (typeof file === 'object') await withFileChanges(sh, file.raw, file.mtime, valueOf(sh.all), workspaceKeyOf)
   if (sh.all.size) return { ws: normalizeWorkspace(valueOf(sh.all)), sh }
@@ -201,9 +235,13 @@ function persist(): Promise<void> {
       // then work out the whole from every computer's file and write workspace.json from it.
       const now = await readShared_(root, snapshot)
       const sh = now?.sh ?? (await readShared(root, 'workspace'))
-      stampChanges(sh.mine, sh.all, base ?? now?.ws ?? EMPTY_WORKSPACE, snapshot, workspaceKeyOf, Date.now(), await deviceId())
+      const from = base ?? now?.ws ?? EMPTY_WORKSPACE
+      const at = Date.now()
+      const me = await deviceId()
+      stampChanges(sh.mine, sh.all, from, snapshot, workspaceKeyOf, at, me)
+      stampWholeFolders(sh.mine, sh.all, from, snapshot, at, me)
       const toWrite = normalizeWorkspace(valueOf(mergeLeaves(sh.others, sh.mine)))
-      await writeMine(root, 'workspace', sh.mine)
+      await writeMine(root, 'workspace', sh.mine, sh.others)
       await writeAtomic(toWrite, root)
       if (root === latestRoot) {
         latestStamp = await sharedStamp(root)

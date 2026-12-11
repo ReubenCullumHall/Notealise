@@ -3,8 +3,8 @@ import { promises as fs, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { getVaultRoot } from './vault'
 import { keepDamagedCopy, writeFileAtomic } from './atomicWrite'
-import { mergeLeaves, stampChanges, valueOf, type KeyOf } from '../shared/stampedState'
-import { deviceId, readShared, withFileChanges, withMark, writeMine } from './syncFiles'
+import { mergeLeaves, stampChanges, valueOf, type KeyOf, type Leaves } from '../shared/stampedState'
+import { deviceId, readShared, SyncFileHeld, withFileChanges, withMark, writeMine } from './syncFiles'
 import { setVersionCadence } from './noteVersions'
 import { versionEveryMs } from '../shared/noteVersions'
 import {
@@ -155,6 +155,37 @@ async function sharedSettings(root: string, raw: unknown, noFile: boolean): Prom
   return { sh, value: sh.all.size ? valueOf(sh.all) : null }
 }
 
+/** A space that appears here for the first time — the launch binding a folder that just arrived, most
+ *  often — is recorded as just newer than anything this computer knows of it, not as made now. When
+ *  the folder came from the other computer ahead of its sync file, the look picked there (made before
+ *  this, but not seen yet) then wins over the plain one given here, instead of being lost on both
+ *  (bug scan 2026-12-11, item 18). Its place in the order is left as made now. */
+function weakNewSpaces(
+  mine: Leaves,
+  prior: Leaves,
+  known: Leaves,
+  before: AppSettings,
+  after: AppSettings,
+  now: number,
+  me: string
+): void {
+  const had = new Set(before.spaces.map((s) => s.folder))
+  for (const sp of after.spaces) {
+    if (had.has(sp.folder)) continue
+    const prefix = JSON.stringify(['k:spaces', `i:${sp.folder}`]).slice(0, -1) + ','
+    for (const [k, s] of [...mine]) {
+      if (!k.startsWith(prefix) || s.d !== me || s.t < now) continue
+      const was = known.get(k)
+      if (was && !was.del) {
+        // Already set by a computer whose file is in (the window's copy was behind): that stands.
+        const p = prior.get(k)
+        if (p) mine.set(k, p)
+        else mine.delete(k)
+      } else mine.set(k, { ...s, t: (was?.t ?? 0) + 1 })
+    }
+  }
+}
+
 /** The window keeps what a save hands back — except the open-tabs save, which sends `session` alone
  *  and drops the answer (App.tsx), so the window's copy has not moved and neither may `handed`. */
 const windowKeepsAnswer = (partial: Partial<AppSettings>): boolean => Object.keys(partial).some((k) => k !== 'session')
@@ -171,8 +202,16 @@ async function readForVault(onHeld: () => void): Promise<AppSettings> {
   let noFile = false
   let s = await readSettingsFrom(root, false, () => ((held = true), onHeld()), (r) => (raw = r), () => (noFile = true))
   if (root && !held) {
-    const shared = await sharedSettings(root, raw, noFile)
-    if (shared?.value) s = normalizeSettings(shared.value)
+    try {
+      const shared = await sharedSettings(root, raw, noFile)
+      if (shared?.value) s = normalizeSettings(shared.value)
+    } catch (e) {
+      // A computer's sync file is there but held: the window gets settings.json as a stand-in and
+      // its saves wait, as for a held settings.json (heldRoot).
+      if (!(e instanceof SyncFileHeld)) throw e
+      held = true
+      onHeld()
+    }
   }
   // Earlier versions follow the open vault's choice (noteVersions.ts keeps them).
   if (root === getVaultRoot()) setVersionCadence(versionEveryMs(s.versionEvery))
@@ -188,7 +227,7 @@ let writeTail: Promise<unknown> = Promise.resolve()
 /** Merge `partial` over current settings, persist to the vault, and refresh the
  *  userData theme cache. Returns the full, normalised result. Writes are
  *  serialised so concurrent calls can't lose each other's fields. */
-export function setSettings(partial: Partial<AppSettings>): Promise<AppSettings> {
+export function setSettings(partial: Partial<AppSettings>, base?: unknown): Promise<AppSettings> {
   // Captured HERE, not inside applyWrite: `writeTail.then(...)` defers the
   // callback until every earlier write has drained, so resolving the vault in
   // there resolves it at drain time rather than at call time. Change a setting
@@ -199,12 +238,12 @@ export function setSettings(partial: Partial<AppSettings>): Promise<AppSettings>
   // workspace.ts follows with `latestRoot` (captured at schedule time, flushed
   // to that root across a switch).
   const root = getVaultRoot()
-  const run = writeTail.then(() => applyWrite(root, partial))
+  const run = writeTail.then(() => applyWrite(root, partial, base))
   writeTail = run.catch(() => {})
   return run
 }
 
-async function applyWrite(root: string | null, partial: Partial<AppSettings>): Promise<AppSettings> {
+async function applyWrite(root: string | null, partial: Partial<AppSettings>, fromWindow?: unknown): Promise<AppSettings> {
   // `root` is used for both the read and the write. Resolving getVaultRoot()
   // separately either side of an await is a read-modify-write across a boundary
   // the vault can move under: a write in flight when the user switches folders
@@ -227,12 +266,24 @@ async function applyWrite(root: string | null, partial: Partial<AppSettings>): P
     // damaged doesn't matter: the computers' files have every look.
     const shared = (await sharedSettings(root, raw, noFile))!
     const before = shared.value ? normalizeSettings(shared.value) : current
-    const base = handed.get(root) ?? before
+    // The window's own copy, when it sent one: a change worked out while the last save was still out
+    // was built from the copy BEFORE that save's answer, and diffing it against the answer stamped the
+    // old look over what the other computer had just changed (bug scan 2026-12-11, item 6).
+    const base = fromWindow ? normalizeSettings(fromWindow) : (handed.get(root) ?? before)
     const ours = normalizeSettings({ ...base, ...partial })
-    stampChanges(shared.sh.mine, shared.sh.all, base, ours, settingsKeyOf, Date.now(), await deviceId())
+    const now = Date.now()
+    const me = await deviceId()
+    // Nothing recorded anywhere yet (a notes folder with no settings.json and no computer's file): the
+    // picture the window shows — the last look used, from the theme cache — is recorded as the start,
+    // older than anything another computer has, or only the one change was kept and the look went back
+    // to plain (bug scan 2026-12-11, item 19).
+    if (!shared.sh.all.size) stampChanges(shared.sh.mine, shared.sh.all, undefined, base, settingsKeyOf, 1, me)
+    const prior = new Map(shared.sh.mine)
+    stampChanges(shared.sh.mine, shared.sh.all, base, ours, settingsKeyOf, now, me)
+    weakNewSpaces(shared.sh.mine, prior, shared.sh.all, base, ours, now, me)
     const rawNext = valueOf(mergeLeaves(shared.sh.others, shared.sh.mine))
     next = normalizeSettings(rawNext)
-    await writeMine(root, 'settings', shared.sh.mine)
+    await writeMine(root, 'settings', shared.sh.mine, shared.sh.others)
     const merged = next
     // settings.json is still written whole — for an older version of the app, another program, or a
     // lost sync folder — marked so it isn't read back as somebody else's edit. Temp file, flushed,

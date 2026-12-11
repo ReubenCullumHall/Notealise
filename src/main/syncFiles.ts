@@ -18,7 +18,15 @@ const syncDir = (root: string): string => path.join(root, '.mdnotes', SYNC_DIR)
 /** This computer's name in the sync folder: random, made once, kept in userData (never in the vault,
  *  or a copied notes folder would carry it to another computer). */
 let device: string | null = null
-export async function deviceId(): Promise<string> {
+/** The first ask, shared: two callers at the first launch each made a name of their own, and the
+ *  computer wrote under two (bug scan 2026-12-11, item 19). */
+let asking: Promise<string> | null = null
+export function deviceId(): Promise<string> {
+  if (device) return Promise.resolve(device)
+  asking ??= makeDeviceId().finally(() => (asking = null))
+  return asking
+}
+async function makeDeviceId(): Promise<string> {
   if (device) return device
   // Outside the app (the plain tests, with no Electron) there is no userData: a name for this run.
   const userData = (() => {
@@ -72,13 +80,34 @@ const ownKey = (root: string, name: SharedName): string => `${name}\u0000${root}
 const fileFor = async (root: string, name: SharedName): Promise<string> =>
   path.join(syncDir(root), `${await deviceId()}.${name}.json`)
 
+/** A computer's file that is THERE but can't be read (OneDrive or antivirus holding it, a cloud-only copy
+ *  while offline). Taking it for "no file" lost what it held: this computer's own looks and Bin rows were
+ *  written over, or every space's look went back to plain on both computers (bug scan 2026-12-11, items
+ *  1 and 2). So the read is refused instead, and whoever asked holds its saves until a later read works. */
+export class SyncFileHeld extends Error {
+  // The words a refused settings save shows — the same as for a held settings.json (settings.ts).
+  constructor() {
+    super("Your settings couldn't be read yet (another program has the file open), so nothing was changed.")
+  }
+}
+
 async function readLeaves(file: string): Promise<Leaves | null> {
+  let text: string
+  for (let i = 0; ; i++) {
+    try {
+      text = await fs.readFile(file, 'utf8')
+      break
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null // not there
+      if (i >= 4) throw new SyncFileHeld()
+      await new Promise((r) => setTimeout(r, 50 * 2 ** i)) // held for a moment: try again (~0.75 s)
+    }
+  }
   try {
-    let text = await fs.readFile(file, 'utf8')
     if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
     return fromSyncFile(JSON.parse(text))
   } catch {
-    return null // not there, or still arriving: read again at the next save — nothing is lost by waiting
+    return null // still arriving: read again at the next save — nothing is lost by waiting
   }
 }
 
@@ -91,7 +120,8 @@ export interface Shared {
   others: Leaves
 }
 
-/** Read every computer's file for `name` in this notes folder. */
+/** Read every computer's file for `name` in this notes folder. Throws SyncFileHeld when one is there but
+ *  can't be read; this computer's own leaves are only kept once they really were read. */
 export async function readShared(root: string, name: SharedName): Promise<Shared> {
   const me = await deviceId()
   const k = ownKey(root, name)
@@ -104,7 +134,8 @@ export async function readShared(root: string, name: SharedName): Promise<Shared
   let list: string[] = []
   try {
     list = await fs.readdir(syncDir(root))
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw new SyncFileHeld()
     /* no folder yet */
   }
   for (const f of list) {
@@ -155,11 +186,12 @@ export async function withFileChanges(
   return changed
 }
 
-/** Write this computer's own file (and only that). */
-export async function writeMine(root: string, name: SharedName, mine: Leaves): Promise<void> {
+/** Write this computer's own file (and only that). `others`: the other computers' leaves, so a removal
+ *  one of them still holds the old value of is kept (`toSyncFile`). */
+export async function writeMine(root: string, name: SharedName, mine: Leaves, others?: Leaves): Promise<void> {
   const file = await fileFor(root, name)
   await fs.mkdir(path.dirname(file), { recursive: true })
-  await writeFileAtomic(file, JSON.stringify(toSyncFile(await deviceId(), mine, Date.now())))
+  await writeFileAtomic(file, JSON.stringify(toSyncFile(await deviceId(), mine, Date.now(), others)))
 }
 
 /** A stamp of the sync folder's files for `name`, to tell cheaply whether any computer wrote since. */
@@ -179,4 +211,5 @@ export async function syncStamp(root: string, name: SharedName): Promise<string>
 export function resetSyncForTests(): void {
   own.clear()
   device = null
+  asking = null
 }

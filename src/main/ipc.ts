@@ -74,6 +74,7 @@ import {
   transcribeRun
 } from './transcribe'
 import { accurateCancel, accurateDownload, accurateRemove, accurateStatus, stopAccurateDownload } from './transcribeAccurate'
+import { dropPartialDmg } from './macUpdate'
 import {
   beginImport,
   getImporter,
@@ -292,7 +293,7 @@ export function registerIpc(window: BrowserWindow): void {
   })
 
   ipcMain.handle(CH.listTree, () => listTree())
-  ipcMain.handle(CH.readNote, (_e, p: string) => readNote(p))
+  ipcMain.handle(CH.readNote, (_e, p: string, opened?: boolean) => readNote(p, opened === true))
   ipcMain.handle(CH.readAsset, (_e, p: string) => readAsset(p))
   ipcMain.handle(CH.mediaUrl, (_e, p: string) => mediaAddress(p))
   // Validated the same way `pickAttachment` below validates its own results —
@@ -371,7 +372,7 @@ export function registerIpc(window: BrowserWindow): void {
 
   ipcMain.handle(CH.getSettings, () => getSettingsForWindow())
   ipcMain.handle(CH.settingsHeld, () => settingsHeld())
-  ipcMain.handle(CH.setSettings, (_e, partial: Partial<AppSettings>) => setSettings(partial))
+  ipcMain.handle(CH.setSettings, (_e, partial: Partial<AppSettings>, base?: unknown) => setSettings(partial, base))
 
   ipcMain.handle(CH.listPresets, () => listPresets())
   ipcMain.handle(CH.syncPresets, (_e, drafts: PresetDraft[]) => syncPresets(drafts))
@@ -503,6 +504,7 @@ export function registerIpc(window: BrowserWindow): void {
   app.on('will-quit', () => {
     stopAllTranscriptions()
     stopAccurateDownload()
+    dropPartialDmg()
   })
   // MAIN_STARTED_AT is module-level, so it is the moment this process booted —
   // not the moment the window asked.

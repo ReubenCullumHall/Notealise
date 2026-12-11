@@ -7,6 +7,7 @@ import {
   eachLinkLine,
   indexLinks,
   resolveLink,
+  scanLinks,
   titleOf,
   toContext,
   type Backlink,
@@ -246,6 +247,22 @@ export function uniqueName(refs: NoteRef[], ref: NoteRef): string {
   const t = ref.title.toLowerCase()
   const same = refs.filter((r) => r.title.toLowerCase() === t && (r.kind === ref.kind || ref.kind === 'dir'))
   return same.length <= 1 ? ref.title : stripExt(ref.path)
+}
+
+/** What goes between `[[` and `]]` for Copy link to note: `uniqueName`, or the note's whole path with its
+ *  `.md` when the name ends in `]` ("Notes [draft]" — the first `]]` would close the link inside the name,
+ *  and the `.md` keeps them apart). Null when no
+ *  link can reach the note (a `[[` or `]]` inside its name). Checked by reading the link back
+ *  (bug scan 2026-12-11, item 15). */
+export function copyLinkName(refs: NoteRef[], ref: NoteRef): string | null {
+  const name = uniqueName(refs, ref)
+  for (const inner of [name, ref.path]) {
+    const links = scanLinks(`[[${inner}]]`)
+    if (links.length !== 1) continue
+    const r = resolveLink(links[0], refs, ref.path)
+    if (r.kind === 'note' && r.path === ref.path) return inner
+  }
+  return null
 }
 
 /** What stepping into a folder types: its path inside this space, or from the

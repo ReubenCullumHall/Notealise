@@ -114,6 +114,17 @@ describe('a computer’s own file', () => {
     ])
     expect(toSyncFile('a', l, FORGET_REMOVED_MS + 10).leaves.map(([k]) => k)).toEqual(['["k:new"]', '["k:val"]'])
   })
+  it('never forgets a removal while another computer’s file still holds the old value (bug scan 2026-12-11, item 18)', () => {
+    // A pin made on the PC (its file keeps that change for good), taken off here.
+    const pc: Leaves = new Map([['["k:entries","k:Maths/A.md","k:pinned"]', { t: 1, d: 'pc', v: true }]])
+    const here: Leaves = new Map([['["k:entries","k:Maths/A.md","k:pinned"]', { t: 2, d: 'mac', del: true }]])
+    const later = 2 + FORGET_REMOVED_MS + 1
+    const written = fromSyncFile(JSON.parse(JSON.stringify(toSyncFile('mac', here, later, pc))))
+    expect(written.size).toBe(1)
+    expect(mergeLeaves(pc, written).get('["k:entries","k:Maths/A.md","k:pinned"]')?.del).toBe(true) // still unpinned, half a year on
+    // ...and forgotten as before once nobody holds the old value
+    expect(toSyncFile('mac', here, later, new Map()).leaves).toEqual([])
+  })
   it('a __proto__ field in a file never becomes the object’s prototype', () => {
     const l: Leaves = new Map([
       ['["k:__proto__","k:bad"]', { t: 1, d: 'a', v: true }],

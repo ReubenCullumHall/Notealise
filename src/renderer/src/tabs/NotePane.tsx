@@ -289,6 +289,9 @@ export function NotePane({
   // PDF, Word and Excel: "Edit in Excel". Text and CSV are edited right here.
   const besideApp = useDocApp(isDoc && /^(pdf|word|sheet)$/.test(docViewOf(path) ?? '') ? path : null)
   const [titleDraft, setTitleDraft] = useState(() => stripMd(nameOf(path)))
+  // Escape's blur runs before the reset re-renders, so commitTitle would still see the typed draft and
+  // rename the note to it (bug scan 2026-12-11, item 5).
+  const titleCancelled = useRef(false)
   const [zone, setZone] = useState<DropZone | null>(null)
   // The zone as drawn, for the drop — and offered for a drop Chromium loses
   // (dragLeaveGuard.ts).
@@ -378,6 +381,10 @@ export function NotePane({
   const [timesAt, setTimesAt] = useState<{ left: number; top: number; bottom: number } | null>(null)
 
   const commitTitle = (): void => {
+    if (titleCancelled.current) {
+      titleCancelled.current = false
+      return
+    }
     const next = titleDraft.trim()
     if (!next || next === stripMd(nameOf(path))) {
       setTitleDraft(stripMd(nameOf(path)))
@@ -822,6 +829,7 @@ export function NotePane({
                     requestAnimationFrame(() => viewRef.current?.focus())
                   } else if (e.key === 'Escape') {
                     setTitleDraft(stripMd(nameOf(path)))
+                    titleCancelled.current = true
                     ;(e.target as HTMLInputElement).blur()
                   }
                 }}

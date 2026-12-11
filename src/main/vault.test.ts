@@ -223,8 +223,9 @@ describe('createFolder and createNote', () => {
     // The dots are not the problem and must not be "fixed" — `..-..-pwned` is a
     // perfectly legal folder name. What matters is that no SEPARATOR survived,
     // so the result is one segment inside the vault rather than a path out of it.
+    // (Its `_` is the leading-dot rule, bug scan 2026-12-11 item 13: a dot-name is hidden.)
     expect(path.isAbsolute(rel)).toBe(false)
-    expect(rel).toBe('..-..-pwned')
+    expect(rel).toBe('_..-..-pwned')
     expect(rel.split(/[/\\]/)).toHaveLength(1)
     expect(await exists(path.join(path.dirname(root), 'pwned'))).toBe(false)
     expect(await exists(path.join(root, rel))).toBe(true)

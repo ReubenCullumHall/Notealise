@@ -101,7 +101,7 @@ function textOf(bytes: Buffer): { text: string; cut: boolean; utf8: boolean } {
   return { text: cut ? text.slice(0, TEXT_MAX_CHARS) : text, cut, utf8 }
 }
 
-/** The separator the first row uses: whichever of `,` `;` and tab it has most of OUTSIDE
+/** The separator the first row that has one uses: whichever of `,` `;` and tab it has most of OUTSIDE
  *  quotes. A quoted comma in a `;` file ("Müller, Hans";Berlin — European Excel) counted
  *  until bug scan 2026-12-07 (item 2): the file read as one column, and any edit wrote
  *  every quoted row back as one cell. The row ends at a line break outside quotes. */
@@ -111,6 +111,7 @@ function separatorOf(text: string): string {
   // plain character), and a doubled "" inside quotes is one quote.
   let quoted = false
   let atStart = true
+  let rows = 0
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]
     if (quoted) {
@@ -120,7 +121,14 @@ function separatorOf(text: string): string {
       }
       continue
     }
-    if (ch === '\n' || ch === '\r') break
+    if (ch === '\n' || ch === '\r') {
+      // A row with no separator at all — a title line above the table, or a blank one — says
+      // nothing: read the next (bug scan 2026-12-11, item 17). A few dozen rows at most.
+      if ([...counts.values()].some((n) => n > 0) || ++rows >= 50) break
+      if (ch === '\r' && text[i + 1] === '\n') i++
+      atStart = true
+      continue
+    }
     if (ch === '"' && atStart) {
       quoted = true
       atStart = false

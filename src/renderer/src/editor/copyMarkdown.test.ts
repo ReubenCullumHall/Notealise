@@ -113,6 +113,10 @@ describe('a block cut by an edge comes out whole at that edge', () => {
     expect(copy('```\none\n⟦two⟧\nthree\nfour')).toBe('```\ntwo\n```')
     expect(copy('~~~~\none\n⟦two⟧\n~~~~')).toBe('~~~~\ntwo\n~~~~')
   })
+  it('a triple-clicked code line, or a selection ending at the closing fence’s line, stays closed (bug scan 2026-12-11, item 12)', () => {
+    expect(copy('```js\none\n⟦two\n⟧```\n\n## After')).toBe('```js\ntwo\n```')
+    expect(copy('⟦above\n\n```\ncode\n⟧```\n\n## After')).toBe('above\n\n```\ncode\n```')
+  })
   it('a whole code block selected is copied as it is', () => {
     expect(copy('⟦a\n\n```\ncode\n```\n\nb⟧')).toBe('a\n\n```\ncode\n```\n\nb')
   })

@@ -174,7 +174,10 @@ export function valueOf(leaves: Leaves): unknown {
 }
 
 /** Old removals are forgotten after this long, so a computer's file doesn't grow for ever. A
- *  computer that hasn't synced for longer could bring back something removed that long ago. */
+ *  computer that hasn't synced for longer could bring back something removed that long ago. Never
+ *  while another computer's file still holds the value it removed: that file keeps its old change for
+ *  good, and forgetting the removal brought an unpinned note's pin, or an emptied Bin's rows, back
+ *  (bug scan 2026-12-11, item 18). */
 export const FORGET_REMOVED_MS = 180 * 24 * 60 * 60 * 1000
 
 /** A computer's own file, as written. */
@@ -184,8 +187,8 @@ export interface SyncFile {
   leaves: [string, Stamp][]
 }
 
-export function toSyncFile(device: string, leaves: Leaves, now: number): SyncFile {
-  const kept = [...leaves].filter(([, s]) => !s.del || now - s.t < FORGET_REMOVED_MS)
+export function toSyncFile(device: string, leaves: Leaves, now: number, others: Leaves = new Map()): SyncFile {
+  const kept = [...leaves].filter(([k, s]) => !s.del || now - s.t < FORGET_REMOVED_MS || (others.has(k) && !others.get(k)!.del))
   return { v: 1, device, leaves: kept }
 }
 

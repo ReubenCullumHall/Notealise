@@ -232,6 +232,15 @@ describe('saving an edited text or CSV file back where it is', () => {
     expect((await onDisk('Biology/lf.csv')).toString('utf8')).toBe('a,b\n1,"x\r\ny"\n2,zz\n')
   })
 
+  it('an Excel CSV with more breaks inside cells than rows keeps its row endings (bug scan 2026-12-11, item 19)', async () => {
+    const excel = 'Name,Address\r\nAnn,"1 High Street\nFlat 2\nLeeds\nLS1"\r\nBob,"2 Low Road\nYork\nYO1"\r\n'
+    await put('Biology/addr.csv', excel)
+    const sheet = csvSheet(excel)
+    sheet.rows[2][0] = 'Rob'
+    await writeTextDoc('Biology/addr.csv', csvText(sheet.rows, csvShape(excel)))
+    expect((await onDisk('Biology/addr.csv')).toString('utf8')).toBe(excel.replace('Bob', 'Rob'))
+  })
+
   it('never writes anything but a .txt or .csv, never makes a file, never follows a link out', async () => {
     await put('Biology/Handout.pdf', '%PDF-1.4')
     await put('Biology/Cells.md', '# Cells')
@@ -286,6 +295,19 @@ describe('small pieces', () => {
     // the first row keeps its quotes; later rows are written as the writer always wrote them
     expect(csvText(rows, csvShape(t))).toBe('"Müller, Hans";Berlin\nSmith, Jo;London\nLee;Leeds\nNew;York\n')
     expect(csvSheet(csvText(rows, csvShape(t))).rows).toEqual(rows)
+  })
+
+  it('a `;` CSV with a title line or a blank line first keeps its columns through an edit (bug scan 2026-12-11, item 17)', () => {
+    for (const top of ['Kontoauszug Dezember\n', '\n', 'Statement, December\n'.replace('Statement, December', '"Statement, December"')]) {
+      const t = top + '"Müller, Hans";Berlin\nSchmidt;Bonn\n'
+      expect(csvShape(t).sep).toBe(';')
+      const rows = csvSheet(t).rows
+      expect(rows[1]).toEqual(['Müller, Hans', 'Berlin'])
+      rows[2][1] = 'Köln'
+      const out = csvText(rows, csvShape(t))
+      expect(out).toBe(top + '"Müller, Hans";Berlin\nSchmidt;Köln\n')
+      expect(csvSheet(out).rows).toEqual(rows) // and it reads the same next time
+    }
   })
 
   it('written back, a first row holding another separator is quoted, so the file reads the same next time', () => {

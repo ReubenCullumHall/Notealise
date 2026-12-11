@@ -10,10 +10,14 @@
 //
 // Windows forbids  < > : " / \ | ? *  and control chars (0x00-0x1F), trailing
 // dots and trailing spaces, and the reserved device names CON PRN AUX NUL
-// COM1-9 LPT1-9 (with or without an extension).
+// COM1-9 LPT1-9 (with or without an extension). A leading dot gets a `_` in front, as a device name
+// does: a dot-name is hidden on a Mac and in the sidebar.
 
 // Backslash via char code so no escaped literal appears in source.
-const FORBIDDEN = new Set(['<', '>', ':', '"', '/', String.fromCharCode(92), '|', '?', '*'])
+// `#` is not a Windows rule: it is how a link names a heading (`[[Plan#Intro]]`), so a note called
+// "Plan #2" could never be linked to a heading inside it (Reuben, 2026-12-11: swap it like the rest).
+// Notes already named with one are left as they are and still found (links.ts).
+const FORBIDDEN = new Set(['<', '>', ':', '"', '/', String.fromCharCode(92), '|', '?', '*', '#'])
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
 export interface SanitizeResult {
@@ -40,6 +44,10 @@ export function sanitizeFilename(raw: string): SanitizeResult {
     out += FORBIDDEN.has(ch) ? '-' : ch
   }
   out = out.trim().replace(/[. ]+$/, '') // no trailing dots or spaces (Windows)
+  // A name starting with a dot is hidden: the sidebar leaves such files out (they are the app's and other
+  // programs' own — .mdnotes, .obsidian, temp files), and so does Finder. ".NET notes" vanished the moment
+  // it was named (bug scan 2026-12-11, item 13).
+  if (out.startsWith('.')) out = `_${out}`
 
   // Reserved device name check is on the stem (before the first dot).
   if (RESERVED.test(out.split('.')[0])) out = `_${out}`

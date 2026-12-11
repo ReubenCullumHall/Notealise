@@ -15,7 +15,7 @@ vi.mock('electron', () => ({ app: { getPath: () => userData } }))
 const { renameWithRetry, setVaultRoot } = await import('./vault')
 const { getSettingsForWindow, setSettings } = await import('./settings')
 const { getWorkspace, resetWorkspaceForVaultSwitch, trashEntries, updateEntries } = await import('./workspace')
-const { withSpacePatch, withSpaceRenamed } = await import('../shared/settings')
+const { reconcileSpaces, withSpacePatch, withSpaceRenamed } = await import('../shared/settings')
 
 let root = ''
 const mdnotes = (name: string): string => path.join(root, '.mdnotes', name)
@@ -346,6 +346,63 @@ describe('the other computer on this version: nothing is lost, whatever the timi
     expect(s.spaces.find((x) => x.folder === 'Maths')?.theme).toBe('slate')
     expect(s.spaces.find((x) => x.folder === 'Physics')?.theme).toBe('light')
     expect(s.dateFormat).toBe('ymd')
+  })
+
+  it('a change worked out while the last save was still out doesn’t put back the other computer’s old look', async () => {
+    // Two quick changes in the window (bug scan 2026-12-11, item 6): the second is worked out from the
+    // window's copy before the first one's answer — which carries the other computer's change — is in.
+    const mine = await getSettingsForWindow()
+    await otherOnThisVersion('settings', (v) => (sp(v, 'Maths').theme = 'slate'))
+    const first = await setSettings({ dateFormat: 'ymd' }, mine)
+    expect(first.spaces.find((x) => x.folder === 'Maths')?.theme).toBe('slate')
+    await setSettings(withSpacePatch(mine, 'Physics', { theme: 'light' }), mine) // the window sends the copy it built from
+    const s = await getSettingsForWindow()
+    expect(s.spaces.find((x) => x.folder === 'Maths')?.theme).toBe('slate')
+    expect(s.spaces.find((x) => x.folder === 'Physics')?.theme).toBe('light')
+    expect(s.dateFormat).toBe('ymd')
+  })
+
+  it('a space made on the other computer keeps its look when its folder arrives before its settings (bug scan 2026-12-11, item 18)', async () => {
+    const mine = await getSettingsForWindow()
+    // The other computer makes History, black, at this moment — its sync file is still on its way.
+    const made = Date.now() - 5
+    const history = [
+      ['["k:spaces","i:History","x:"]', { t: made, d: OTHER, v: true }],
+      ['["k:spaces","i:History","k:folder"]', { t: made, d: OTHER, v: 'History' }],
+      ['["k:spaces","i:History","k:theme"]', { t: made, d: OTHER, v: 'black' }]
+    ]
+    // OneDrive brings the folder first; the tree reload here binds it (App.tsx syncSpaces).
+    await fs.mkdir(path.join(root, 'History'))
+    const bind = reconcileSpaces(mine, ['Maths', 'Physics', 'History'])!
+    await setSettings(bind, mine)
+    expect((await getSettingsForWindow()).spaces.find((x) => x.folder === 'History')?.theme).not.toBe('black')
+    // ...then its sync file arrives
+    await fs.mkdir(mdnotes('sync'), { recursive: true })
+    await fs.writeFile(mdnotes(`sync/${OTHER}.settings.json`), JSON.stringify({ v: 1, device: OTHER, leaves: history }))
+    const s = await getSettingsForWindow()
+    expect(s.spaces.find((x) => x.folder === 'History')?.theme).toBe('black')
+    expect(s.spaces.map((x) => x.folder)).toEqual(['Maths', 'Physics', 'History'])
+  })
+
+  it('a notes folder with no settings yet: the first change keeps the look the window shows (bug scan 2026-12-11, item 19)', async () => {
+    await fs.rm(mdnotes('settings.json'))
+    await fs.rm(path.join(root, 'Maths'), { recursive: true })
+    await fs.rm(path.join(root, 'Physics'), { recursive: true })
+    await fs.writeFile(path.join(userData, 'theme-cache.json'), JSON.stringify({ theme: 'black', density: 'compact' }))
+    const shown = await getSettingsForWindow()
+    expect(shown.spaces[0].theme).toBe('black')
+    const next = await setSettings({ dateFormat: 'ymd' }, shown)
+    expect(next.spaces[0].theme).toBe('black')
+    expect(next.dateFormat).toBe('ymd')
+  })
+
+  it('a space removed here and made again later comes back', async () => {
+    let mine = await getSettingsForWindow()
+    mine = await setSettings({ spaces: mine.spaces.filter((x) => x.folder !== 'Physics') }, mine)
+    expect(mine.spaces.map((x) => x.folder)).toEqual(['Maths'])
+    const back = reconcileSpaces(mine, ['Maths', 'Physics'])!
+    const s = await setSettings(back, mine)
+    expect(s.spaces.map((x) => x.folder)).toEqual(['Maths', 'Physics'])
   })
 
   it('the same look changed on both: the later change wins, in either order', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterHeadings, headingsOf } from './headingMatch'
+import { filterHeadings, headingsOf, lineAnchor, lineOfAnchor } from './headingMatch'
 
 const NOTE = [
   '# Trip to Lisbon',
@@ -65,4 +65,38 @@ describe('Go to a heading', () => {
     expect(filterHeadings(rows, '')).toHaveLength(rows.length)
     expect(filterHeadings(rows, 'nothing here')).toEqual([])
   })
+})
+
+// Bug scan 2026-12-11, item 10.
+describe('Go to a heading — the awkward ones', () => {
+  it('jumps by line, so the second of two same-named headings under same-named parents is its own', () => {
+    const rows = headingsOf(['# Day', '## Food', 'a', '# Day', '## Food', 'b'].join('\n'))
+    const food = rows.filter((r) => r.text === 'Food')
+    expect(food.map((r) => r.line)).toEqual([2, 5])
+    expect(lineOfAnchor(lineAnchor(food[1].line))).toBe(5)
+    expect(lineOfAnchor('Day#Food')).toBeNull() // a link's address is still read as one
+  })
+  it('lists headings with a | or a [[link]] in them, and underlined ones, as plain words', () => {
+    const rows = headingsOf(['# Pros | Cons', '# Meeting with [[Sam]]', '# **Big** idea', 'Title', '=====', '', 'Sub', '---', 'x'].join('\n'))
+    expect(rows.map((r) => `${r.level}:${r.text}`)).toEqual(['1:Pros | Cons', '1:Meeting with Sam', '1:Big idea', '1:Title', '2:Sub'])
+  })
+  it('lists a heading inside a closed toggle', () => {
+    const rows = headingsOf(['intro', '', '<details><summary>More</summary>', '', '## Inside', 'body', '', '</details>', '', 'end'].join('\n'))
+    expect(rows.map((r) => r.text)).toEqual(['Inside'])
+  })
+  it('an emoji neither shifts the lit-up words nor hides itself from the search', () => {
+    const rows = headingsOf('# 🎉 Party plans\n')
+    const [hit] = filterHeadings(rows, 'party')
+    expect(hit.row.text.slice(...hit.marks[0])).toBe('Party')
+    expect(filterHeadings(rows, '🎉')).toHaveLength(1)
+  })
+  it('a long note is read to the end', () => {
+    const filler = 'Some words in a paragraph that goes on for a while. '.repeat(20)
+    const parts: string[] = []
+    for (let i = 0; i < 3000; i++) parts.push(`## Part ${i}`, '', filler, '')
+    const t0 = Date.now()
+    const rows = headingsOf(parts.join('\n'))
+    expect(rows).toHaveLength(3000)
+    expect(Date.now() - t0).toBeLessThan(15_000)
+  }, 20_000)
 })

@@ -8,6 +8,20 @@ import { getUpdatePrefs, saveUpdatePrefs } from './config'
 import { RELEASES_URL, isNewerVersion, type FeedRelease, type UpdateStatus } from '../shared/update'
 import { checkMacUpdate, downloadMacDmg } from './macUpdate'
 
+/** An update error in words a person can act on (bug scan 2026-12-11, item 19): the raw message was
+ *  shown — a disk-full code, or (Windows/Linux, while a release is still being published) a whole
+ *  stack trace. `downloading`: it happened while fetching the update, not while checking. */
+export function plainUpdateError(e: unknown, downloading = false): string {
+  const err = e as { message?: unknown; code?: unknown } | null
+  const full = String(err?.message ?? e ?? '')
+  const first = full.split(/\r?\n/)[0].trim().slice(0, 160)
+  let why: string
+  if (/latest[\w.-]*\.yml|\b404\b/i.test(full)) why = 'the newest version is still being published — try again in a few minutes'
+  else if (err?.code === 'ENOSPC' || /ENOSPC|no space left/i.test(full)) why = 'there isn’t enough free space on this computer'
+  else why = first || 'unknown error'
+  return downloading ? `Couldn’t download the update: ${why}` : why
+}
+
 // The only file that imports electron-updater. It reads the `latest.yml` that
 // electron-builder already publishes beside Notes-Setup.exe on every GitHub
 // release, verifies the sha512, and (thanks to the .blockmap) fetches only the
@@ -149,7 +163,7 @@ function wire(): void {
   })
   au.on('update-downloaded', (info) => setStatus({ state: 'ready', version: info.version }))
   au.on('error', (err) => {
-    if (!ready()) setStatus({ state: 'error', message: err?.message ?? String(err) })
+    if (!ready()) setStatus({ state: 'error', message: plainUpdateError(err) })
   })
 }
 
@@ -199,14 +213,17 @@ let macFound: FeedRelease | null = null
  *  redundant check needs to interrupt that with a flicker. */
 async function checkMac(): Promise<UpdateStatus> {
   if (macDownload) return status
-  const readyBefore = status.state === 'ready' ? status : null
+  // A finished download only counts while its file is still there — deleted from Downloads, the
+  // status sat on "ready" for good (bug scan 2026-12-11, item 19).
+  const stillThere = (s: UpdateStatus): boolean => !s.filePath || existsSync(s.filePath)
+  const readyBefore = status.state === 'ready' && stillThere(status) ? status : null
   if (!readyBefore) setStatus({ state: 'checking', manual: true })
   const found = await checkMacUpdate()
   if (macDownload) return status
   // Re-read NOW, not just what was captured before the network round trip —
   // a download that started AFTER this check began could have finished
   // during the await, and its `ready` deserves the same protection.
-  const readyNow = readyBefore ?? (status.state === 'ready' ? status : null)
+  const readyNow = readyBefore ?? (status.state === 'ready' && stillThere(status) ? status : null)
   if (readyNow?.version) {
     // Only a genuinely NEWER release may override — not "the same version
     // again" (a plain `!==` would treat that as different) and not "nothing
@@ -269,7 +286,7 @@ async function downloadMacOnce(): Promise<UpdateStatus> {
     })
     setStatus({ state: 'ready', version: target.version, manual: true, filePath })
   } catch (e) {
-    setStatus({ state: 'error', manual: true, message: (e as Error).message })
+    setStatus({ state: 'error', manual: true, message: plainUpdateError(e, true) })
   }
   return status
 }
@@ -279,6 +296,11 @@ async function downloadMacOnce(): Promise<UpdateStatus> {
  *  Finder window is where that job starts. */
 export async function revealUpdate(): Promise<void> {
   if (status.state !== 'ready' || !status.filePath) return
+  if (!existsSync(status.filePath)) {
+    // Gone from Downloads: offer it again rather than pointing Finder at nothing.
+    setStatus({ state: 'available', version: status.version, manual: true })
+    return
+  }
   shell.showItemInFolder(status.filePath)
 }
 
@@ -335,7 +357,7 @@ export async function checkNow(): Promise<UpdateStatus> {
   try {
     await updater().checkForUpdates()
   } catch (e) {
-    if (status.state !== 'ready') setStatus({ state: 'error', message: (e as Error).message })
+    if (status.state !== 'ready') setStatus({ state: 'error', message: plainUpdateError(e) })
   }
   return status
 }
@@ -352,7 +374,7 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
     setStatus({ state: 'downloading', version: status.version, percent: 0 })
     await updater().downloadUpdate()
   } catch (e) {
-    setStatus({ state: 'error', message: (e as Error).message })
+    setStatus({ state: 'error', message: plainUpdateError(e, true) })
   }
   return status
 }

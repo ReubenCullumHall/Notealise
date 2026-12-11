@@ -208,6 +208,21 @@ const CR = String.fromCharCode(13)
 const LF = String.fromCharCode(10)
 const CRLF = CR + LF
 const crlfByPath = new Map<string, boolean>()
+/** A note saved with a byte-order mark at its start (Notepad does this). The editor is handed the text
+ *  without it — with it, a heading on the first line read as plain text — and a save puts it back, so
+ *  the file's bytes stay as they were (bug scan 2026-12-11, item 19). Remembered per file, like the
+ *  line endings, and read off the file when not known (a note inside a renamed folder). */
+const bomByPath = new Map<string, boolean>()
+const BOM = String.fromCharCode(0xfeff)
+async function resolveBom(abs: string): Promise<boolean> {
+  const k = key(abs)
+  if (bomByPath.has(k)) return bomByPath.get(k) as boolean
+  try {
+    return (await fs.readFile(abs, 'utf8')).startsWith(BOM)
+  } catch {
+    return false
+  }
+}
 
 function isCrlfDominant(content: string): boolean {
   let crlf = 0
@@ -240,6 +255,22 @@ export function applyCsvEol(content: string, useCrlf: boolean): string {
     out += !quoted && ch === LF ? eol : ch
   }
   return out
+}
+/** A CSV's own ending, counted only where rows end — outside quotes. Excel writes CRLF between rows and
+ *  a bare LF inside a cell, so a sheet of addresses counted as mostly LF and one edit turned every row
+ *  ending into LF (bug scan 2026-12-11, item 19). */
+export function isCsvCrlf(content: string): boolean {
+  let crlf = 0
+  let loneLf = 0
+  let quoted = false
+  for (let i = 0; i < content.length; i++) {
+    const ch = content[i]
+    if (ch === '"') quoted = !quoted
+    if (quoted || ch !== LF) continue
+    if (content[i - 1] === CR) crlf++
+    else loneLf++
+  }
+  return crlf > loneLf
 }
 async function resolveEol(abs: string): Promise<boolean> {
   const k = key(abs)
@@ -541,10 +572,20 @@ export async function scanLinks(paths?: string[]): Promise<LinkRow[]> {
 // ---------------------------------------------------------------------------
 // File operations
 // ---------------------------------------------------------------------------
-export async function readNote(relPath: string): Promise<string> {
+/** `opened`: the window is opening the note to show it (Earlier versions remembers what it says). */
+export async function readNote(relPath: string, opened = false): Promise<string> {
   const abs = await resolveReal(relPath)
-  const content = await fs.readFile(abs, 'utf8')
-  crlfByPath.set(key(abs), isCrlfDominant(content))
+  const raw = await fs.readFile(abs, 'utf8')
+  crlfByPath.set(key(abs), isCrlfDominant(raw))
+  bomByPath.set(key(abs), raw.startsWith(BOM))
+  const content = raw.startsWith(BOM) ? raw.slice(1) : raw
+  if (opened) {
+    try {
+      versions.noteOpened(versionsCtx(), toRel(abs), raw)
+    } catch (e) {
+      console.error('could not note an opened note for earlier versions', e) // a safety net, never a failed read
+    }
+  }
   return content
 }
 
@@ -560,7 +601,8 @@ export async function writeNote(relPath: string, content: string): Promise<void>
   // otherwise produce a note that writes on macOS and cannot be opened on
   // Windows, which is the exact case the check exists to prevent (rule 7).
   assertPathLength(abs)
-  const data = applyEol(content, await resolveEol(abs))
+  let data = applyEol(content, await resolveEol(abs))
+  if (!data.startsWith(BOM) && (await resolveBom(abs))) data = BOM + data
   // Earlier versions: what is on disk now may be kept before it is replaced.
   await keepVersionBefore(abs, data)
   const dir = path.dirname(abs)
@@ -606,8 +648,9 @@ export async function writeTextDoc(relPath: string, content: string): Promise<vo
   assertNotConfig(abs)
   const before = await fs.readFile(abs) // throws if it has gone: never recreated
   const bom = before[0] === 0xef && before[1] === 0xbb && before[2] === 0xbf ? '﻿' : ''
-  const crlf = isCrlfDominant(before.toString('utf8'))
-  const data = bom + (/\.csv$/i.test(abs) ? applyCsvEol(content, crlf) : applyEol(content, crlf))
+  const csv = /\.csv$/i.test(abs)
+  const crlf = csv ? isCsvCrlf(before.toString('utf8')) : isCrlfDominant(before.toString('utf8'))
+  const data = bom + (csv ? applyCsvEol(content, crlf) : applyEol(content, crlf))
   const dir = path.dirname(abs)
   const tmp = path.join(dir, `.${path.basename(abs)}.${randomBytes(6).toString('hex')}.tmp`)
   const fh = await fs.open(tmp, 'w')
@@ -957,6 +1000,10 @@ export async function renameEntry(fromPath: string, toPath: string): Promise<str
     crlfByPath.set(key(toAbs), crlfByPath.get(fk) as boolean)
     crlfByPath.delete(fk)
   }
+  if (bomByPath.has(fk)) {
+    bomByPath.set(key(toAbs), bomByPath.get(fk) as boolean)
+    bomByPath.delete(fk)
+  }
   await versionsFollow(fromAbs, toAbs)
   await recordingsFollow(toRel(fromAbs), toRel(toAbs))
   return toRel(toAbs)
@@ -1007,6 +1054,10 @@ export async function moveEntryInto(fromPath: string, toDir: string): Promise<st
   if (crlfByPath.has(fk)) {
     crlfByPath.set(key(toAbs), crlfByPath.get(fk) as boolean)
     crlfByPath.delete(fk)
+  }
+  if (bomByPath.has(fk)) {
+    bomByPath.set(key(toAbs), bomByPath.get(fk) as boolean)
+    bomByPath.delete(fk)
   }
   await versionsFollow(fromAbs, toAbs)
   await recordingsFollow(toRel(fromAbs), toRel(toAbs))

@@ -487,3 +487,48 @@ describe('a rename onto a name another note already has (bug scan 2026-11-19)', 
     )
   })
 })
+
+describe('accented names written two ways (bug scan 2026-12-11, item 14)', () => {
+  // A Mac's Finder and many zips write "é" as "e" + a separate accent mark; typing gives one letter.
+  const nfd = 'Café'
+  const refs: NoteRef[] = [note(`Maths/${nfd}.md`), note('Maths/Other.md'), folder('Maths')]
+  it('a typed [[Café]] finds a note whose name came from Finder or a zip', () => {
+    const r = resolveLink(one('see [[Café]]'), refs, 'Maths/Other.md')
+    expect(r.kind === 'note' && r.path).toBe(`Maths/${nfd}.md`)
+  })
+  it('and the other way round, and by path', () => {
+    const typed: NoteRef[] = [note('Maths/Café.md'), note('Maths/Other.md'), folder('Maths')]
+    const r = resolveLink(one(`see [[${nfd}]]`), typed, 'Maths/Other.md')
+    expect(r.kind === 'note' && r.path).toBe('Maths/Café.md')
+    const p = resolveLink(one('see [[Maths/Café]]'), refs, 'Inbox.md')
+    expect(p.kind === 'note' && p.path).toBe(`Maths/${nfd}.md`)
+  })
+  it('a rename of that note rewrites the typed link', () => {
+    expect(rewriteLinks('see [[Café]]', 'Maths/Other.md', `Maths/${nfd}.md`, 'Maths/Bistro.md', refs)).toBe('see [[Bistro]]')
+  })
+})
+
+describe('a rename to a name ending in ] (bug scan 2026-12-11, item 15)', () => {
+  it('rewrites the link so it still finds the note', () => {
+    const refs: NoteRef[] = [note('Maths/Plan.md'), note('Maths/Other.md'), folder('Maths')]
+    for (const link of ['[[Plan]]', '[[Maths/Plan]]', '[[Plan#Intro]]', '[[Plan|my plan]]']) {
+      const out = rewriteLinks(`see ${link}`, 'Maths/Other.md', 'Maths/Plan.md', 'Maths/Plan [v2].md', refs)!
+      const after: NoteRef[] = [note('Maths/Plan [v2].md'), note('Maths/Other.md'), folder('Maths')]
+      const r = resolveLink(one(out), after, 'Maths/Other.md')
+      expect(r.kind === 'note' && r.path).toBe('Maths/Plan [v2].md')
+    }
+  })
+})
+
+describe('a # typed in a link to a note saved with a - (Reuben, 2026-12-11: # becomes - in new names)', () => {
+  const refs: NoteRef[] = [note('Maths/C- basics.md'), note('Maths/Waves.md'), note('Maths/Waves-Speed.md'), note('Maths/Other.md'), folder('Maths')]
+  it('finds the note', () => {
+    const r = resolveLink(one('[[C# basics]]'), refs, 'Maths/Other.md')
+    expect(r.kind === 'note' && r.path).toBe('Maths/C- basics.md')
+  })
+  it('a real heading link still goes to its heading, not a note named with a dash', () => {
+    const r = resolveLink(one('[[Waves#Speed]]'), refs, 'Maths/Other.md')
+    expect(r.kind === 'note' && r.path).toBe('Maths/Waves.md')
+    expect(r.kind === 'note' && r.heading).toBe('Speed')
+  })
+})
