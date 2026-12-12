@@ -1455,9 +1455,17 @@ export default function App(): React.JSX.Element {
       void settled.then(() => {
         if (queuedTarget.current === folder) queuedTarget.current = null
       })
+      // A refused switch says why, whichever way it was asked for — a space button, a swipe,
+      // Shift+scroll, a link (Reuben, 2026-12-12: a held settings file left the click doing
+      // nothing, silently). A caller with words of its own still has the last say: its catch
+      // runs after this one.
+      void run.catch((e) => {
+        const why = cleanIpcError(e)
+        if (!why.startsWith('vault changed')) flash(why || "Couldn't switch space.")
+      })
       return run
     },
-    [switchSpaceNow]
+    [switchSpaceNow, flash]
   )
 
   /** A settings write that may also change which space is on screen — Settings →
@@ -5661,7 +5669,15 @@ export default function App(): React.JSX.Element {
         workspace={workspace}
         openPath={openNotePath}
         settings={settings}
-        onChangeSettings={(p) => void changeSettingsAndSpace(p)}
+        onChangeSettings={(p) =>
+          // A refused save says why (Windows pass 2026-12-11, check 1: a held settings file
+          // dropped the look change with nothing on screen). A folder switch mid-save is not
+          // the user's problem — the next folder's settings are already on their way.
+          void changeSettingsAndSpace(p).catch((e) => {
+            const why = cleanIpcError(e)
+            if (!why.startsWith('vault changed')) flash(why || "Couldn't save that setting.")
+          })
+        }
         presets={presets}
         presetActions={presetActions}
         settingsJumpToSection={settingsJumpTo}
