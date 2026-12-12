@@ -246,7 +246,9 @@ const eq = (a: string, b: string): boolean => fold(a) === fold(b)
  *  name a file "Café" with the accent as a separate mark, while typing gives one letter: they look the
  *  same and differ byte for byte, so a typed `[[Café]]` never found the note and each click made
  *  "Café (2)" (bug scan 2026-12-11, item 14). */
-const fold = (s: string): string => s.normalize('NFC').toLowerCase()
+// Plain-letter names (nearly all of them) skip the accent step: it is the same answer, and it made every
+// look-up ~2.5× slower (Windows pass 2026-12-11).
+const fold = (s: string): string => (/^[\x20-\x7e]*$/.test(s) ? s : s.normalize('NFC')).toLowerCase()
 
 /** How many leading path segments `a` and `b` share. Used to prefer the nearest
  *  note when several answer to the same title. */
@@ -283,7 +285,11 @@ interface NoteLookup {
   byPath: Map<string, NoteRef[]>
   /** the notes (never folders) with a `#` in their name */
   hashed: NoteRef[]
+  /** the notes (never folders) with a `-` in their name, by `dashKey` of the two halves around each `-` */
+  dashed: Map<string, NoteRef[]>
 }
+
+const dashKey = (before: string, after: string): string => fold(before.trim()) + '\u0000' + fold(after.trim())
 
 const lookups = new WeakMap<NoteRef[], NoteLookup>()
 const NONE: NoteRef[] = []
@@ -294,6 +300,7 @@ function lookupFor(notes: NoteRef[]): NoteLookup {
   const byTitle = new Map<string, NoteRef[]>()
   const byPath = new Map<string, NoteRef[]>()
   const hashed: NoteRef[] = []
+  const dashed = new Map<string, NoteRef[]>()
   const add = (map: Map<string, NoteRef[]>, key: string, n: NoteRef): void => {
     const bucket = map.get(key)
     if (bucket) bucket.push(n)
@@ -303,8 +310,13 @@ function lookupFor(notes: NoteRef[]): NoteLookup {
     add(byTitle, fold(n.title), n)
     add(byPath, fold(n.path), n)
     if (n.kind !== 'dir' && n.title.includes('#')) hashed.push(n)
+    if (n.kind !== 'dir') {
+      for (let i = n.title.indexOf('-'); i !== -1; i = n.title.indexOf('-', i + 1)) {
+        add(dashed, dashKey(n.title.slice(0, i), n.title.slice(i + 1)), n)
+      }
+    }
   }
-  const made = { size: notes.length, byTitle, byPath, hashed }
+  const made = { size: notes.length, byTitle, byPath, hashed, dashed }
   lookups.set(notes, made)
   return made
 }
@@ -333,13 +345,11 @@ export function resolveLink(link: WikiLink, notes: NoteRef[], fromPath: string):
     const heading = sanitizeFilename(link.heading).name
     const want = sanitizeFilename(link.target.slice(link.target.lastIndexOf('/') + 1)).name
     const dir = link.target.includes('/') ? link.target.slice(0, link.target.lastIndexOf('/') + 1) : ''
-    for (const n of notes) {
-      if (n.kind === 'dir' || !n.title.includes('-')) continue
-      for (let i = n.title.indexOf('-'); i !== -1; i = n.title.indexOf('-', i + 1)) {
-        if (!eq(n.title.slice(0, i).trim(), want) || !eq(n.title.slice(i + 1).trim(), heading)) continue
-        const whole = resolveLinkAsWritten({ ...link, target: dir + n.title, heading: null }, notes, fromPath)
-        if (whole.kind === 'note') return whole
-      }
+    // From the look-up, not a walk of every note: this runs for every heading link to a missing note, and
+    // the walk made a backlinks list ~100× slower in a 2,000-note vault (Windows pass 2026-12-11).
+    for (const n of lookupFor(notes).dashed.get(dashKey(want, heading)) ?? NONE) {
+      const whole = resolveLinkAsWritten({ ...link, target: dir + n.title, heading: null }, notes, fromPath)
+      if (whole.kind === 'note') return whole
     }
   }
   return r

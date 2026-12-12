@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { promises as fs } from 'node:fs'
+import { promises as fs, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -20,11 +20,15 @@ const { reconcileSpaces, withSpacePatch, withSpaceRenamed } = await import('../s
 let root = ''
 const mdnotes = (name: string): string => path.join(root, '.mdnotes', name)
 const readJson = async (name: string): Promise<Record<string, any>> => JSON.parse(await fs.readFile(mdnotes(name), 'utf8'))
-/** The other computer's copy of the app: read the file, change it, write it back whole. */
+/** The other computer's copy of the app: read the file, change it, write it back whole — in one moment.
+ *  An older version's own read-then-write is a gap this computer can't close: a change saved here inside
+ *  it is written over by what it read (as between any two versions before 1.8.0). Done async, a busy
+ *  machine landed a save here in that gap and the test failed at random (Windows, 2026-12-11). A copy
+ *  landing in the middle of a save HERE is what the app guards — sharedFilesMidSave.test.ts. */
 const otherComputer = async (name: string, change: (f: Record<string, any>) => void): Promise<void> => {
-  const f = await readJson(name)
+  const f = JSON.parse(readFileSync(mdnotes(name), 'utf8'))
   change(f)
-  await fs.writeFile(mdnotes(name), JSON.stringify(f, null, 2))
+  writeFileSync(mdnotes(name), JSON.stringify(f, null, 2))
 }
 const space = (f: Record<string, any>, folder: string): Record<string, any> =>
   f.spaces.find((s: { folder: string }) => s.folder === folder)

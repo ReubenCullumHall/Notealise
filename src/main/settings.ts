@@ -2,9 +2,9 @@ import { app } from 'electron'
 import { promises as fs, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { getVaultRoot } from './vault'
-import { keepDamagedCopy, writeFileAtomic } from './atomicWrite'
+import { fileStamp, keepDamagedCopy, writeFileAtomic } from './atomicWrite'
 import { mergeLeaves, stampChanges, valueOf, type KeyOf, type Leaves } from '../shared/stampedState'
-import { deviceId, readShared, SyncFileHeld, withFileChanges, withMark, writeMine } from './syncFiles'
+import { deviceId, readMark, readShared, SyncFileHeld, withFileChanges, withMark, writeMine } from './syncFiles'
 import { setVersionCadence } from './noteVersions'
 import { versionEveryMs } from '../shared/noteVersions'
 import {
@@ -257,6 +257,8 @@ async function applyWrite(root: string | null, partial: Partial<AppSettings>, fr
   // The file as it was read, for the settings a newer copy of the app added (withUnknownKeys).
   let raw: unknown = null
   let noFile = false
+  // The file's stamp from BEFORE it is read, to tell whether something wrote it before this save replaces it.
+  let seen = p ? await fileStamp(p) : null
   const current = await readSettingsFrom(root, true, undefined, (r) => (raw = r), () => (noFile = true))
   let next: AppSettings
   if (root && p) {
@@ -281,15 +283,31 @@ async function applyWrite(root: string | null, partial: Partial<AppSettings>, fr
     const prior = new Map(shared.sh.mine)
     stampChanges(shared.sh.mine, shared.sh.all, base, ours, settingsKeyOf, now, me)
     weakNewSpaces(shared.sh.mine, prior, shared.sh.all, base, ours, now, me)
-    const rawNext = valueOf(mergeLeaves(shared.sh.others, shared.sh.mine))
+    let rawNext = valueOf(mergeLeaves(shared.sh.others, shared.sh.mine))
     next = normalizeSettings(rawNext)
     await writeMine(root, 'settings', shared.sh.mine, shared.sh.others)
-    const merged = next
+    let merged = next
     // settings.json is still written whole — for an older version of the app, another program, or a
     // lost sync folder — marked so it isn't read back as somebody else's edit. Temp file, flushed,
     // then renamed over. Settings a newer copy of the app added are written back as they were.
     await fs.mkdir(path.dirname(p), { recursive: true })
-    await writeFileAtomic(p, JSON.stringify(withMark(withUnknownKeys(merged, rawNext)), null, 2))
+    // Written by something else while this save was out — an older version of the app on the other
+    // computer writes it whole, and replacing it lost that change for good (as workspace.json, 2026-12-12):
+    // its edits — what differs from the file as this save read it — are read in, merged, and the save
+    // tried again; after three tries it is written as before. This window's own change is already recorded.
+    for (let tries = 0; !(await writeFileAtomic(p, JSON.stringify(withMark(withUnknownKeys(merged, rawNext)), null, 2), tries < 3 ? seen : undefined)); tries++) {
+      const since = raw === null ? undefined : readMark(raw).content
+      seen = await fileStamp(p)
+      raw = null
+      noFile = false
+      await readSettingsFrom(root, true, undefined, (r) => (raw = r), () => (noFile = true))
+      const sh = await readShared(root, 'settings')
+      await withFileChanges(sh, noFile ? null : raw, await mtimeOf(p), since ?? valueOf(sh.all), settingsKeyOf)
+      shared.sh = sh
+      rawNext = valueOf(mergeLeaves(sh.others, sh.mine))
+      merged = normalizeSettings(rawNext)
+      await writeMine(root, 'settings', sh.mine, sh.others)
+    }
     // Which space this window is in, and its open tabs, stay this window's while it is open: another
     // computer switching space or opening a note must not pull this one along (two copies open on one
     // folder, 2026-12-10). The file keeps the newest of each, so the next launch on either computer

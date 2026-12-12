@@ -14,7 +14,7 @@ import {
 import { isArchiveName } from '../shared/settings'
 import { mergeThreeWay, sameValue } from '../shared/mergeShared'
 import { mergeLeaves, stampChanges, valueOf, type KeyOf, type Leaves } from '../shared/stampedState'
-import { deviceId, readShared, syncStamp, SyncFileHeld, withFileChanges, withMark, writeMine } from './syncFiles'
+import { deviceId, readMark, readShared, syncStamp, SyncFileHeld, withFileChanges, withMark, writeMine } from './syncFiles'
 import { getSettings } from './settings'
 import {
   EMPTY_WORKSPACE,
@@ -143,7 +143,11 @@ async function readFile(root: string): Promise<FileRead> {
  *  read in. `keep`: what to answer when there is nothing readable at all, on a RE-read, where a copy
  *  caught half-way through arriving must not empty the bin's list (and isn't damage worth keeping a
  *  copy of). Null = nothing could be read and there was no `keep`... see the end. */
-async function readShared_(root: string, keep?: Workspace): Promise<{ ws: Workspace; sh: Awaited<ReturnType<typeof readShared>> | null } | null> {
+async function readShared_(
+  root: string,
+  keep?: Workspace,
+  since?: unknown
+): Promise<{ ws: Workspace; sh: Awaited<ReturnType<typeof readShared>> | null; raw?: unknown } | null> {
   let sh: Awaited<ReturnType<typeof readShared>>
   try {
     sh = await readShared(root, 'workspace')
@@ -157,8 +161,11 @@ async function readShared_(root: string, keep?: Workspace): Promise<{ ws: Worksp
     return { ws: typeof file === 'object' ? normalizeWorkspace(file.raw) : { entries: {}, trash: [], recovery: [] }, sh: null }
   }
   const file = await readFile(root)
-  if (typeof file === 'object') await withFileChanges(sh, file.raw, file.mtime, valueOf(sh.all), workspaceKeyOf)
-  if (sh.all.size) return { ws: normalizeWorkspace(valueOf(sh.all)), sh }
+  // `since`: the file as a save read it, when it changed before that save could replace it — its edits
+  // are what differs from that, not from everyone's files (which hold the save's own new change).
+  if (typeof file === 'object') await withFileChanges(sh, file.raw, file.mtime, since ?? valueOf(sh.all), workspaceKeyOf)
+  const raw = typeof file === 'object' ? file.raw : undefined
+  if (sh.all.size) return { ws: normalizeWorkspace(valueOf(sh.all)), sh, raw }
   if (keep) return file === 'unreadable' ? null : { ws: keep, sh }
   // A file that exists but won't parse would be overwritten by the next write
   // (emptying the bin's list) — keep a copy beside it first (bug scan 2026-10-27).
@@ -194,9 +201,10 @@ async function ensureLoaded(): Promise<Workspace> {
   return latest
 }
 
-async function writeAtomic(ws: Workspace, root: string | null): Promise<void> {
+/** False, and nothing written, when `unchangedSince` is given and the file is no longer that (see persist). */
+async function writeAtomic(ws: Workspace, root: string | null, unchangedSince?: string | null): Promise<boolean> {
   const p = workspacePathFor(root)
-  if (!p) return
+  if (!p) return true
   const dir = path.dirname(p)
   await fs.mkdir(dir, { recursive: true })
   const tmp = path.join(dir, `.${WORKSPACE_FILE}.${randomBytes(6).toString('hex')}.tmp`)
@@ -208,7 +216,12 @@ async function writeAtomic(ws: Workspace, root: string | null): Promise<void> {
   } finally {
     await fh.close()
   }
+  if (unchangedSince !== undefined && (await stampOf(p)) !== unchangedSince) {
+    await fs.unlink(tmp).catch(() => {})
+    return false
+  }
   await renameWithRetry(tmp, p) // .mdnotes/ is inside the vault, so it syncs too
+  return true
 }
 
 /** Queue an atomic write of the current in-memory state, coalescing bursts. */
@@ -233,16 +246,30 @@ function persist(): Promise<void> {
       if (base && sameValue(snapshot, base)) return
       // Record what this app changed since the picture it worked from — only that — in its own file,
       // then work out the whole from every computer's file and write workspace.json from it.
-      const now = await readShared_(root, snapshot)
-      const sh = now?.sh ?? (await readShared(root, 'workspace'))
+      // The file's stamp from BEFORE it is read: if it is not the same just before the replace, something
+      // wrote it meanwhile (an older version on the other computer writes it whole) — see below.
+      let seen = await stampOf(workspacePathFor(root))
+      let now = await readShared_(root, snapshot)
+      let sh = now?.sh ?? (await readShared(root, 'workspace'))
       const from = base ?? now?.ws ?? EMPTY_WORKSPACE
       const at = Date.now()
       const me = await deviceId()
       stampChanges(sh.mine, sh.all, from, snapshot, workspaceKeyOf, at, me)
       stampWholeFolders(sh.mine, sh.all, from, snapshot, at, me)
-      const toWrite = normalizeWorkspace(valueOf(mergeLeaves(sh.others, sh.mine)))
+      let toWrite = normalizeWorkspace(valueOf(mergeLeaves(sh.others, sh.mine)))
       await writeMine(root, 'workspace', sh.mine, sh.others)
-      await writeAtomic(toWrite, root)
+      // workspace.json written by something else while this save was out — an older version of the app on
+      // the other computer, which writes it whole: replacing it lost that computer's change for good (a
+      // Bin row, on a busy Windows PC, 2026-12-12). So its edits are read in and merged, and the save tried
+      // again; after three tries it is written as before. This app's own change is already recorded.
+      for (let tries = 0; !(await writeAtomic(toWrite, root, tries < 3 ? seen : undefined)); tries++) {
+        const read = now?.raw
+        seen = await stampOf(workspacePathFor(root))
+        now = await readShared_(root, snapshot, read === undefined ? undefined : readMark(read).content)
+        if (now?.sh) sh = now.sh
+        toWrite = normalizeWorkspace(valueOf(mergeLeaves(sh.others, sh.mine)))
+        await writeMine(root, 'workspace', sh.mine, sh.others)
+      }
       if (root === latestRoot) {
         latestStamp = await sharedStamp(root)
         diskBase = toWrite

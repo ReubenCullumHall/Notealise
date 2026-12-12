@@ -15,8 +15,9 @@ import { renameWithRetry } from './vault'
  *  the disk, then renamed over the real one. Written in place, a crash or a power cut
  *  part-way through left a cut-off file — which reads as "nothing saved" at the next
  *  launch, and is then written over. A failure leaves the file as it was and no temp
- *  file behind. */
-export async function writeFileAtomic(file: string, text: string): Promise<void> {
+ *  file behind. `unchangedSince` (a `fileStamp`): write only if the file is still that just before the
+ *  replace — false, and nothing written, when something else wrote it meanwhile. */
+export async function writeFileAtomic(file: string, text: string, unchangedSince?: string | null): Promise<boolean> {
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${randomBytes(6).toString('hex')}.tmp`)
   try {
     const fh = await fs.open(tmp, 'w')
@@ -26,7 +27,12 @@ export async function writeFileAtomic(file: string, text: string): Promise<void>
     } finally {
       await fh.close()
     }
+    if (unchangedSince !== undefined && (await fileStamp(file)) !== unchangedSince) {
+      await fs.unlink(tmp).catch(() => {})
+      return false
+    }
     await renameWithRetry(tmp, file)
+    return true
   } catch (e) {
     await fs.unlink(tmp).catch(() => {})
     throw e

@@ -23,7 +23,15 @@ import { backlinksFor, dirName, resolveLink, type LinkRow, type NoteRef, type Re
  *  on are case-insensitive filesystems, so `[[waves]]` must find `Waves.md`. */
 // One change on purpose since it was frozen: accents written two ways are the same name (bug scan
 // 2026-12-11, item 14) — the look-up in links.ts folds them, so the walk does too.
-const eq = (a: string, b: string): boolean => a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase()
+// Each name is folded once and remembered (same answer): folding on every comparison made this walk alone
+// run past the 5 s limit on Windows in full runs (2026-12-11).
+const folded = new Map<string, string>()
+const fold = (s: string): string => {
+  let f = folded.get(s)
+  if (f === undefined) folded.set(s, (f = s.normalize('NFC').toLowerCase()))
+  return f
+}
+const eq = (a: string, b: string): boolean => fold(a) === fold(b)
 
 /** How many leading path segments `a` and `b` share. Used to prefer the nearest
  *  note when several answer to the same title. */
@@ -327,6 +335,28 @@ describe('the link matcher: look-up against the walk', () => {
     expect(back.length).toBeGreaterThan(0)
     // 4,800 links: the walk made about 1.9 million reads here.
     expect(reads).toBeLessThanOrEqual(plain.length * 2)
+  })
+
+  // The same for a heading link to a missing note, which also asks for a note saved with `-` for `#`
+  // ("C- basics" for [[C# basics]]). That search walked every note per link: a backlinks list in a
+  // 2,000-note vault went from 7 ms to ~800 ms (Windows pass 2026-12-11).
+  it('reads the list of notes once for heading links to missing notes too', () => {
+    const plain = Array.from({ length: 400 }, (_, i) => note(`Space ${i % 8}/Week ${i % 40} - Note ${i}.md`))
+    let reads = 0
+    const notes = new Proxy(plain, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+        return Reflect.get(target, key, receiver)
+      }
+    })
+    const index: LinkRow[] = plain.map((n, i) => ({
+      path: n.path,
+      links: Array.from({ length: 12 }, (_, j) => ({ target: j % 2 ? `Missing ${j}` : plain[(i * 13 + j * 7) % 400].title, heading: 'Intro', alias: null, line: j + 1, context: '' }))
+    }))
+    expect(backlinksFor(plain[7].path, index, notes).length).toBeGreaterThan(0)
+    expect(reads).toBeLessThanOrEqual(plain.length * 2)
+    // ...and the `-` search still finds a note that way
+    expect(resolveLink(link('Week 3', 'Note 3'), plain, 'Space 0/x.md')).toMatchObject({ kind: 'note', path: 'Space 3/Week 3 - Note 3.md' })
   })
 
   it('sees a note added to a list it has already answered from', () => {
