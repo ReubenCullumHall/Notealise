@@ -245,7 +245,7 @@ function UseMenu({
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [parts, setParts] = useState<readonly LookPart[]>(lastParts)
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
+  const [pos, setPos] = useState<{ top: number; right: number; maxHeight?: number } | null>(null)
   const box = useRef<HTMLSpanElement>(null)
   const menu = useRef<HTMLDivElement>(null)
 
@@ -258,6 +258,22 @@ function UseMenu({
     const rect = (row ?? box.current)?.getBoundingClientRect()
     if (rect) setPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right })
   }, [open])
+
+  // Then fit it in the window, as the colour picker does: below the row if it fits, else
+  // on whichever side has more room, capped to that room and scrolling inside. On a short
+  // window it used to run off the bottom and hide the "Apply to" choices (Windows, 2026-12-12).
+  useLayoutEffect(() => {
+    if (!open || !pos || pos.maxHeight !== undefined || !menu.current) return
+    const row = box.current?.closest('.preset-row') as HTMLElement | null
+    const rect = (row ?? box.current)?.getBoundingClientRect()
+    if (!rect) return
+    const EDGE = 8
+    const height = menu.current.offsetHeight
+    const below = window.innerHeight - EDGE - (rect.bottom + 4)
+    const above = rect.top - 4 - EDGE
+    if (height <= below || below >= above) setPos({ ...pos, maxHeight: Math.max(below, 0) })
+    else setPos({ ...pos, top: Math.max(EDGE, rect.top - 4 - height), maxHeight: above })
+  }, [open, pos])
 
   useEffect(() => {
     if (!open) return
@@ -306,7 +322,7 @@ function UseMenu({
         createPortal(
           <div
             ref={menu}
-            style={{ position: 'fixed', top: pos.top, right: pos.right }}
+            style={{ position: 'fixed', top: pos.top, right: pos.right, maxHeight: pos.maxHeight, overflowY: 'auto' }}
             className="fade-in z-[70] w-max min-w-[230px] rounded-xl border border-ink-300/25 bg-surface p-1 shadow-float"
           >
             <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-400">

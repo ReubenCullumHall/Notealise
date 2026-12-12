@@ -125,3 +125,15 @@ Things learned (none of them app bugs):
   download the script was timing and muddied its result; open a second window on its own port instead.
 - **A copied check script can lose its `\n`s**: patching a Python file whose strings hold `\n` through a heredoc + `str.replace`
   turned them into real newlines (SyntaxError). Patch with the Edit tool, or write the new text from a file.
+
+## The 2026-12-11/12 pass — `scan1211.py`, `recheck1212.py`, `usemenu_fit.py`
+
+`python -X utf8 -I scan1211.py c1 c2 c3 …` runs the bug-scan 2026-12-11 checks (c1 held own sync file, c2 another computer's,
+c3 failing save + close, c4 rename after typing ×10, c5/c6/c11 REAL keys — the window comes to the front, c7 links, c8 accents,
+c9a/c9b CSV + real Excel, c10 byte-order mark, c13 emptied note, c15 Reset). `VROOT=<folder>` puts the throwaway vaults there (an
+OneDrive folder for the inside run); `BUILD_DIR` names the build under `%TEMP%\notealise-check`. `recheck1212.py c1` / `e light 1.25`
+are the 2026-12-12 re-checks (refusal words; Escape inside Settings with real keys, light/dark, 100/125%). Traps: while the settings
+file is held a space click does nothing until the app re-reads it (`window.api.settingsHeld()`), so wait for that before judging a
+look; Go to a heading labels repeated names "Food in Day"; a file row in the sidebar may carry its extension (match by substring).
+`two_apps.py` / `break.py` on Windows: copy them with `HERE`/`ELECTRON` pointed at this repo and `VAULT` from `VAULTDIR`, and their
+`quiet.cjs` into a space-free `WORK` folder (NODE_OPTIONS can't take the OneDrive path).
