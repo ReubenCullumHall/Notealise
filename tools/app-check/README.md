@@ -48,6 +48,8 @@ to run against a PACKAGED app instead. Run each on a build of HEAD and on the ch
 | `run_search_outside.py <port>` | Search notes after a note changed outside: time to find its new word; nothing stale |
 | `run_media_guard.py <port> <build> [dev]` | the media address can be SHOWN, never read: fetch, canvas, a guessed address, a path outside the vault (`dev` = served by `vite.dev` like `npm run dev`) |
 | `run_media_svg.py <port>` | an `.svg` picture shows, and one holding a script, an onload and a remote picture runs and fetches nothing |
+| `run_settings_escape_name.py <port>` | Settings → Spaces → a space's name box: type, Escape → the name comes back and Settings stays open; a second Escape, and Escape after Enter, close it (2026-12-12) |
+| `run_settings_escape_presets.py <port>` | Settings → Spaces → Saved presets → Use on…, Escape → only the menu closes; a second Escape closes Settings (2026-12-12) |
 | `run_media_frame.py <port> <build> [dev]` | …nor framed, embedded or run as a script (a vault `.html` named as a picture) |
 | `run_import.py <port> <build>` | a real Word import and web-page import (the file box is answered by `patch_dialog.mjs` through `--inspect`) |
 | `run_transcribe_quit.py <port> <build>` | quit part-way through a real transcription: what is left in the temp folder (`main_eval.mjs` asks the app to quit) |

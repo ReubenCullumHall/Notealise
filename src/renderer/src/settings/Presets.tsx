@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { landMissedDrop } from '../dragLeaveGuard'
 import { presetDrag } from './presetDrag'
+import { claimEscape } from './escapeClaims'
 import { createPortal } from 'react-dom'
 import { Icon } from '../icons'
 import {
@@ -265,6 +266,9 @@ function UseMenu({
       if (box.current?.contains(t) || menu.current?.contains(t)) return
       setOpen(false)
     }
+    // Claimed while open, or Settings' own close-on-Escape runs first and shuts the whole
+    // window (escapeClaims.ts).
+    const release = claimEscape()
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         e.stopPropagation()
@@ -274,6 +278,7 @@ function UseMenu({
     window.addEventListener('mousedown', onDown)
     window.addEventListener('keydown', onKey, true)
     return () => {
+      release()
       window.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey, true)
     }

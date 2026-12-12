@@ -664,6 +664,11 @@ function NameField({
   // Escape's blur runs before the reset above re-renders, so onBlur would still see the typed draft
   // and rename the space's folder to it (bug scan 2026-12-11, item 5).
   const cancelled = useRef(false)
+  // While the box has focus, Escape belongs to it. Settings' own close-on-Escape listens on the
+  // window and runs before this box's onKeyDown, so stopPropagation below can't stop it — the
+  // claim is what does (escapeClaims.ts; same as the colour picker's hex box).
+  const escClaim = useRef<(() => void) | null>(null)
+  useEffect(() => () => escClaim.current?.(), [])
   return (
     <input
       value={draft}
@@ -673,6 +678,8 @@ function NameField({
       // Clicking in highlights the whole name so Backspace empties it. The mouse-up is
       // swallowed once, or Chromium drops the highlight the moment the click finishes.
       onFocus={(e) => {
+        escClaim.current?.()
+        escClaim.current = claimEscape()
         const el = e.currentTarget
         el.select()
         const keep = (ev: Event): void => ev.preventDefault()
@@ -680,6 +687,8 @@ function NameField({
       }}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
+        escClaim.current?.()
+        escClaim.current = null
         if (cancelled.current) return void (cancelled.current = false)
         if (draft.trim() !== value) onCommit(draft.trim())
       }}
