@@ -36,6 +36,8 @@ const FIRST: [query: string, label: string][] = [
   ['density', 'Density'],
   ['compact', 'Density'],
   ['folders first', 'Mix notes and folders freely'],
+  ['sidebar on the right', 'Left or right'],
+  ['move the sidebar', 'Left or right'],
   ['icons only', 'Nav buttons'],
   ['palette', 'Your palette'],
   ['auto colour', 'Colour new folders automatically'],

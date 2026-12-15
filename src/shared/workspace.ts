@@ -31,6 +31,12 @@ export interface EntryMeta {
    *  here — `migrateKey` and `trashEntries` already carry this entry with them,
    *  exactly as they do the pin and the colour. */
   island?: number
+  /** position in the sidebar's Pinned section, which you can drag into your own
+   *  order (Reuben, 2026-12-15). Its own rank, like `island`: the pinned entries come
+   *  from different folders, so `order` (a place among one folder's siblings) can't
+   *  say which pin comes first. Absent → after the ones that have it, in the old
+   *  order — so nothing moves until you first drag a pin. */
+  pinOrder?: number
   /** The OLD archive: a flag on an entry that stayed where it was. Since
    *  2026-10-08 archiving MOVES the entry into the archive folder instead (see
    *  `archivedFrom`); a flag still found here is from an older build, and the
@@ -454,6 +460,8 @@ export function normalizeEntry(raw: unknown): EntryMeta {
   if (pinned !== undefined) meta.pinned = pinned
   const island = num(v.island)
   if (island !== undefined) meta.island = island
+  const pinOrder = num(v.pinOrder)
+  if (pinOrder !== undefined) meta.pinOrder = pinOrder
   const archived = bool(v.archived)
   if (archived !== undefined) meta.archived = archived
   const archivedAt = num(v.archivedAt)

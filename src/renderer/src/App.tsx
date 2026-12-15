@@ -3844,10 +3844,26 @@ export default function App(): React.JSX.Element {
           // Same reasoning as `setArchived` just below: pinning a just-arrived
           // item is a decision about it, so it doesn't resurface under
           // "Moved" with a stale timestamp if it's later unpinned.
-          ...(pinned ? { movedAt: undefined } : {})
+          ...(pinned ? { movedAt: undefined } : {}),
+          // Unpinned, it forgets its place in Pinned: pinned again, it joins at the bottom.
+          ...(pinned ? {} : { pinOrder: undefined })
         })
       )
     )
+
+  /** Pinned dragged into a new order (Reuben, 2026-12-15). `order` is the whole section top
+   *  to bottom; each entry gets its place, and anything carried in from the notes list is
+   *  pinned there. One write per entry that changed, like the island's `writeIsland`. */
+  const pinInOrder = (order: string[]): void =>
+    void run(async () => {
+      let ws: Workspace | null = null
+      for (const [i, p] of order.entries()) {
+        const meta = workspace.entries[p]
+        if (meta?.pinned && meta.pinOrder === i) continue
+        ws = await window.api.updateEntry(p, { pinned: true, pinOrder: i, ...(meta?.pinned ? {} : { movedAt: undefined }) })
+      }
+      if (ws) setWorkspace(ws)
+    })
 
   // --- the archive -----------------------------------------------------------
   // Since 2026-10-08 the archive is a real folder (`settings.archive.folder`,
@@ -5638,7 +5654,8 @@ export default function App(): React.JSX.Element {
         <StartupSplash theme={resolveTheme(space.theme)} onFinished={() => setSplashActive(false)} />
       )}
       {vault && (
-      <div className="flex h-full w-full">
+      // Settings → Sidebar → "Left or right": on the right, the row simply runs the other way.
+      <div className={'flex h-full w-full' + (space.sidebarSide === 'right' ? ' flex-row-reverse' : '')}>
       <Sidebar
         collapseRef={collapseSidebarRef}
         spaceSlideClass={spaceSlideClass}
@@ -5705,6 +5722,7 @@ export default function App(): React.JSX.Element {
           onMove: move,
           onDropFiles: dropFiles,
           onTogglePin: togglePin,
+          onPinAt: pinInOrder,
           onTrash: trash,
           onRestore: (paths) => void putBack(paths),
           onNewNoteIn: (dir) => void newNote(dir),

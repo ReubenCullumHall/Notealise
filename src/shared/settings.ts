@@ -114,6 +114,8 @@ export const TOOLBAR_SLOTS = 4
  *  than a crowded strip. Raised from 10 to 15 on 2026-10-02 (Reuben). */
 export const SPACE_CAP = 15
 
+export type SidebarSide = 'left' | 'right'
+
 /** One space: a top-level vault folder, plus how the app looks while you're in
  *  it. */
 export interface Space {
@@ -210,6 +212,9 @@ export interface Space {
    *  the Pinned section, which sits above the list anyway); off: at the bottom.
    *  On by default (Reuben, 2026-12-04). */
   newAtTop: boolean
+  /** Which side of the window the sidebar sits on (Reuben, 2026-12-15). Its edge line,
+   *  resize strip, slide-away and "Show sidebar" button all go with it. Left by default. */
+  sidebarSide: SidebarSide
   // --- the note's own chrome ---
   // These three belong to a space rather than the app because how a set of
   // notes READS is a property of that set: a revision space wants its links in
@@ -617,6 +622,7 @@ export const DEFAULT_SPACE: Space = {
   freeArrange: true,
   compactNav: false,
   newAtTop: true,
+  sidebarSide: 'left',
   showLinks: true,
   // All four "while scrolling" settings default ON — nothing about how the
   // app looks changes for anyone until they opt a bar into hiding.
@@ -844,6 +850,7 @@ function normalizeSpace(raw: unknown, legacy: LegacyChrome = {}): Space {
     freeArrange: typeof s.freeArrange === 'boolean' ? s.freeArrange : DEFAULT_SPACE.freeArrange,
     compactNav: typeof s.compactNav === 'boolean' ? s.compactNav : DEFAULT_SPACE.compactNav,
     newAtTop: typeof s.newAtTop === 'boolean' ? s.newAtTop : DEFAULT_SPACE.newAtTop,
+    sidebarSide: s.sidebarSide === 'right' ? 'right' : 'left',
     showLinks: chrome(s.showLinks, legacy.showLinks, DEFAULT_SPACE.showLinks),
     pinNoteHeader: typeof s.pinNoteHeader === 'boolean' ? s.pinNoteHeader : DEFAULT_SPACE.pinNoteHeader,
     pinTabs: typeof s.pinTabs === 'boolean' ? s.pinTabs : DEFAULT_SPACE.pinTabs,

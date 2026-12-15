@@ -11,7 +11,9 @@ import {
   autoColorPlan,
   colorOf,
   isArchived,
+  pinnedAfterDrop,
   pinnedRoots,
+  sortPinned,
   siblingColors,
   sortArchived,
   sortSiblings,
@@ -163,6 +165,55 @@ describe('pinnedRoots', () => {
     const tree = [dir('work', [dir('work/sub', [file('work/sub/a.md')])])]
     const w = ws({ 'work/sub/a.md': { pinned: true } })
     expect(pinnedRoots(tree, w).map((n) => n.path)).toEqual(['work/sub/a.md'])
+  })
+})
+
+// Reuben, 2026-12-15: "can't rearrange pinned notes". The pins come from different
+// folders, so their place in Pinned is its own number, not their place in their folder.
+describe('sortPinned', () => {
+  const names = (n: TreeNode[]): string[] => n.map((x) => x.path)
+  it('keeps the old order until a pin has been dragged', () => {
+    const pins = [file('b/Zed.md'), file('a/Apple.md')]
+    const w = ws({ 'b/Zed.md': { pinned: true, order: 0 }, 'a/Apple.md': { pinned: true, order: 5 } })
+    expect(names(sortPinned(pins, w, true))).toEqual(names(sortSiblings(pins, w, true)))
+  })
+  it('follows the dragged order, whatever each pin\'s place in its own folder', () => {
+    const pins = [file('b/Zed.md'), file('a/Apple.md'), file('c/Mid.md')]
+    const w = ws({
+      'b/Zed.md': { pinned: true, order: 0, pinOrder: 2 },
+      'a/Apple.md': { pinned: true, order: 9, pinOrder: 0 },
+      'c/Mid.md': { pinned: true, order: 1, pinOrder: 1 }
+    })
+    expect(names(sortPinned(pins, w, true))).toEqual(['a/Apple.md', 'c/Mid.md', 'b/Zed.md'])
+  })
+  it('puts a pin with no place yet at the bottom', () => {
+    const pins = [file('New.md'), file('Old.md')]
+    const w = ws({ 'New.md': { pinned: true, order: 0 }, 'Old.md': { pinned: true, order: 1, pinOrder: 0 } })
+    expect(names(sortPinned(pins, w, true))).toEqual(['Old.md', 'New.md'])
+  })
+  it('keeps folders first when "Mix notes and folders freely" is off', () => {
+    const pins = [file('Note.md'), dir('Work')]
+    const w = ws({ 'Note.md': { pinned: true, pinOrder: 0 }, Work: { pinned: true, pinOrder: 1 } })
+    expect(names(sortPinned(pins, w, false))).toEqual(['Work', 'Note.md'])
+    expect(names(sortPinned(pins, w, true))).toEqual(['Note.md', 'Work'])
+  })
+})
+
+describe('pinnedAfterDrop', () => {
+  it('moves a pin above another', () => {
+    expect(pinnedAfterDrop(['A', 'B', 'C'], ['C'], 'A', false)).toEqual(['C', 'A', 'B'])
+  })
+  it('moves a pin below another', () => {
+    expect(pinnedAfterDrop(['A', 'B', 'C'], ['A'], 'B', true)).toEqual(['B', 'A', 'C'])
+  })
+  it('a note from the notes list joins at the line', () => {
+    expect(pinnedAfterDrop(['A', 'B'], ['X'], 'B', false)).toEqual(['A', 'X', 'B'])
+  })
+  it('let go on its own line, it stays put', () => {
+    expect(pinnedAfterDrop(['A', 'B', 'C'], ['B'], 'B', true)).toEqual(['A', 'B', 'C'])
+  })
+  it('several carried keep their own order', () => {
+    expect(pinnedAfterDrop(['A', 'B', 'C', 'D'], ['D', 'B'], 'A', false)).toEqual(['B', 'D', 'A', 'C'])
   })
 })
 

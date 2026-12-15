@@ -202,6 +202,39 @@ export function pinnedRoots(nodes: TreeNode[], ws: Workspace): TreeNode[] {
   return found
 }
 
+/** The Pinned section's own order (Reuben, 2026-12-15: pins couldn't be rearranged).
+ *  Pins you have dragged sort by `pinOrder`; any without one come after them, in the
+ *  order they always had. "Mix notes and folders freely" off keeps folders first, as
+ *  it does at every level of the notes list. */
+export function sortPinned(nodes: TreeNode[], ws: Workspace, freeArrange: boolean): TreeNode[] {
+  const base = sortSiblings(nodes, ws, freeArrange)
+  const rank = (n: TreeNode): number => metaOf(ws, n.path).pinOrder ?? Number.MAX_SAFE_INTEGER
+  return base
+    .map((node, i) => ({ node, i }))
+    .sort((a, b) => {
+      if (!freeArrange && a.node.type !== b.node.type) return a.node.type === 'dir' ? -1 : 1
+      return rank(a.node) - rank(b.node) || a.i - b.i
+    })
+    .map((x) => x.node)
+}
+
+/** The Pinned section after `carry` is let go at a line beside `anchor`: every pin's
+ *  new place, top to bottom. What was carried keeps its own order among itself. */
+export function pinnedAfterDrop(shown: string[], carry: string[], anchor: string, after: boolean): string[] {
+  const moving = new Set(carry)
+  const rest = shown.filter((p) => !moving.has(p))
+  const ordered = [...shown.filter((p) => moving.has(p)), ...carry.filter((p) => !shown.includes(p))]
+  let at = rest.indexOf(anchor)
+  if (at < 0) at = rest.length
+  else if (after) at += 1
+  // Dropped on its own line (the anchor is one of the carried): it stays where it is.
+  if (moving.has(anchor)) {
+    const before = shown.slice(0, shown.indexOf(anchor)).filter((p) => !moving.has(p))
+    at = before.length
+  }
+  return [...rest.slice(0, at), ...ordered, ...rest.slice(at)]
+}
+
 /** Paths of the entries shown in the Pinned section, so the main tree can skip
  *  them and they don't appear twice. */
 export function pinnedPathSet(nodes: TreeNode[], ws: Workspace): Set<string> {

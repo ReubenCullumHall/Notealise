@@ -9,6 +9,7 @@ import {
   DisclosureGroup,
   EditorWidthSection,
   SpaceArranging,
+  SidebarSideSection,
   SpaceShortcuts,
   TextToneSection,
   ThemeCards
@@ -130,9 +131,10 @@ export function SpaceForm({
         <Disclosure
           label="Sidebar"
           openSignal={opens('Sidebar')}
-          hint="How tightly it packs, how it orders notes and folders, and its Note / Folder buttons"
+          hint="Which side it sits on, how tightly it packs, how it orders notes and folders, and its Note / Folder buttons"
         >
-          {foldDiffers(['density', 'freeArrange', 'newAtTop', 'compactNav'])}
+          {foldDiffers(['sidebarSide', 'density', 'freeArrange', 'newAtTop', 'compactNav'])}
+          <SidebarSideSection space={space} onChange={onChange} />
           <DensitySection space={space} onChange={onChange} />
           <SpaceArranging space={space} onChange={onChange} />
         </Disclosure>

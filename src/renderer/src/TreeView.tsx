@@ -6,7 +6,7 @@ import { inkOn, rgbChannels } from '../../shared/color'
 import { Icon } from './icons'
 import { docLabel, docViewOf } from '../../shared/docs'
 import { formatSize } from './docs/size'
-import { asksToArchive, colorOf, findNode, importedSince, labelOf, metaOf, monthLabel, onDate, sortSiblings, splitMoved } from './organise/model'
+import { asksToArchive, colorOf, findNode, importedSince, labelOf, metaOf, monthLabel, onDate, pinnedAfterDrop, sortPinned, sortSiblings, splitMoved } from './organise/model'
 import { DRAG_NOTE } from './tabs/island'
 import { clearEndLine } from './organise/endLine'
 import { landMissedDrop, offerDrop, useClearWhenPointerLeaves, withdrawDrop } from './dragLeaveGuard'
@@ -49,6 +49,10 @@ export interface TreeActions {
   /** `unpin`: the drop was into the main list, so a pinned item dragged there leaves Pinned. */
   onMove: (paths: string[], toDir: string, anchor: string | null, after: boolean, unpin?: boolean) => void
   onTogglePin: (paths: string[], pinned: boolean) => void
+  /** Pinned only: something was let go at a line between the pinned entries. `order` is
+   *  the whole section top to bottom after the drop — anything in it not pinned yet is
+   *  pinned there. */
+  onPinAt?: (order: string[]) => void
   /** Files dragged in from outside the app (Finder, Explorer) and let go on the list: copied
    *  into `toDir`, at the line (`anchor`/`after`, as `onMove`). Left out where a list takes no
    *  files. */
@@ -235,6 +239,7 @@ export function TreeView({
   onContext,
   onMove,
   onTogglePin,
+  onPinAt,
   onDropFiles,
   onTrash,
   onRestore,
@@ -438,6 +443,15 @@ export function TreeView({
     // The pinned entries themselves (the section's own level) still only pin or take
     // a drop into a folder. Pinned shows no "Moved" group, so its first row is plain.
     const inPinnedFolder = mode === 'pinned' && !nodes.some((n) => n.path === node.path)
+    // The pinned entries themselves rearrange too (Reuben, 2026-12-15): a line above or
+    // below one, for other pins or for something not pinned yet (pinned at the line).
+    // Not for what's inside a pinned folder — pinning that on its own would show it twice.
+    const pinLine =
+      mode === 'pinned' &&
+      !inPinnedFolder &&
+      !!dragging &&
+      !!onPinAt &&
+      dragging.every((p) => nodes.some((n) => n.path === p) || !nodes.some((n) => n.type === 'dir' && p.startsWith(n.path + '/')))
     if (node.type === 'dir' && rel > 0.25 && rel < 0.75 && dropOk(node.path)) {
       next = { kind: 'into', path: node.path }
     } else if ((reorders || mode === 'pinned') && node.type === 'dir' && rel >= 0.75 && isOpen(node.path) && node.children?.length && dropOk(node.path)) {
@@ -458,6 +472,8 @@ export function TreeView({
       // the group, which is where "into the folder" puts it.
       next = top ? { kind: 'sibling', path: top.path, after: false } : { kind: 'into', path: dir }
     } else if ((reorders || inPinnedFolder) && !fixedLevel && dropOk(parentOf(node.path))) {
+      next = { kind: 'sibling', path: node.path, after: rel >= 0.5 }
+    } else if (pinLine) {
       next = { kind: 'sibling', path: node.path, after: rel >= 0.5 }
     } else if (node.type === 'dir' && dropOk(node.path)) {
       next = { kind: 'into', path: node.path }
@@ -529,6 +545,10 @@ export function TreeView({
     // Dragged out of Pinned into the main list: it unpins and lands at the line
     // (Reuben, 2026-11-19). Into a pinned folder it stays in Pinned anyway.
     const unpin = mode === 'tree'
+    if (mode === 'pinned' && onPinAt && h.kind === 'sibling' && nodes.some((n) => n.path === h.path)) {
+      onPinAt(pinnedAfterDrop(restTop.map((n) => n.path), carry, h.path, h.after))
+      return
+    }
     if (h.kind === 'into') onMove(carry, h.path, null, false, unpin)
     else onMove(carry, parentOf(h.path), h.path, h.after, unpin)
   }
@@ -1289,7 +1309,7 @@ export function TreeView({
     ? { moved: [] as TreeNode[], rest: nodes }
     : reorders
       ? splitMoved(nodes, workspace, freeArrange)
-      : { moved: [] as TreeNode[], rest: sortSiblings(nodes, workspace, freeArrange) }
+      : { moved: [] as TreeNode[], rest: mode === 'pinned' ? sortPinned(nodes, workspace, freeArrange) : sortSiblings(nodes, workspace, freeArrange) }
 
   return (
     <div

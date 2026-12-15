@@ -512,6 +512,10 @@ export function Sidebar({
   // the collapse itself, so it lands visible and you see where it went.
   const [peek, setPeek] = useState(false)
   const peekRef = useRef(false)
+  // Settings → Sidebar → "Left or right" (Reuben, 2026-12-15). On the right, everything that hugs the
+  // window's left edge hugs its right one instead: the edge line, the resize strip, the
+  // slide-away, the corner button and the push-the-edge reveal.
+  const onRight = activeSpace(settings).sidebarSide === 'right'
   peekRef.current = peek
   const shut = (next: boolean): void => {
     setCollapsed(next)
@@ -525,7 +529,7 @@ export function Sidebar({
   // Hovering the bookmark itself never brings it out — that is the point.
   useEffect(() => {
     if (!collapsed) return
-    const EDGE = 8 // px in from the left edge, or down from the top near the corner
+    const EDGE = 8 // px in from the window's edge, or down from the top near the corner
     let timer = 0
     const tuckIn = (ms: number): void => {
       if (timer) return
@@ -544,7 +548,9 @@ export function Sidebar({
     const onMove = (e: PointerEvent): void => {
       const x = e.clientX
       const y = e.clientY
-      if (x <= EDGE || (y <= EDGE && x <= 64)) return stay()
+      // Measured from the sidebar's own side of the window.
+      const fromEdge = onRight ? window.innerWidth - x : x
+      if (fromEdge <= EDGE || (y <= EDGE && fromEdge <= 64)) return stay()
       if (!peekRef.current) return
       const r = cornerBtn.current?.getBoundingClientRect()
       const near = !!r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12
@@ -554,7 +560,7 @@ export function Sidebar({
     // A window that is not against the screen's edge: the pointer leaves
     // through its left side instead of stopping there, so that counts too.
     const onLeave = (e: MouseEvent): void => {
-      if (e.clientX <= EDGE * 2) stay()
+      if ((onRight ? window.innerWidth - e.clientX : e.clientX) <= EDGE * 2) stay()
     }
     window.addEventListener('pointermove', onMove)
     document.documentElement.addEventListener('mouseleave', onLeave)
@@ -563,7 +569,7 @@ export function Sidebar({
       window.removeEventListener('pointermove', onMove)
       document.documentElement.removeEventListener('mouseleave', onLeave)
     }
-  }, [collapsed])
+  }, [collapsed, onRight])
   // Assigned on every render, like `revealRef` above — the ref is only ever
   // read from an event (a menu command), never during one of these renders, so
   // it is always the current setter by the time anything calls it.
@@ -664,7 +670,9 @@ export function Sidebar({
       const startWidth = sidebarWidth
       setResizing(true)
       const onMove = (ev: MouseEvent): void => {
-        setSidebarWidth(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startWidth + (ev.clientX - startX))))
+        // On the right the strip is the sidebar's LEFT edge: dragging it left widens it.
+        const by = onRight ? startX - ev.clientX : ev.clientX - startX
+        setSidebarWidth(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startWidth + by)))
       }
       const onUp = (): void => {
         setResizing(false)
@@ -674,7 +682,7 @@ export function Sidebar({
       window.addEventListener('mousemove', onMove)
       window.addEventListener('mouseup', onUp)
     },
-    [sidebarWidth]
+    [sidebarWidth, onRight]
   )
 
   const inBin = view === 'bin'
@@ -817,7 +825,8 @@ export function Sidebar({
       style={{ width: collapsed ? 0 : sidebarWidth, '--sb-w': `${sidebarWidth}px` } as React.CSSProperties}
       className={
         'sidebar-shell relative flex h-full shrink-0 select-none flex-col overflow-hidden bg-surface/45 backdrop-blur ' +
-        (collapsed ? 'sb-shut ' : 'border-r border-ink-300/25 ') +
+        (onRight ? 'sb-right ' : '') +
+        (collapsed ? 'sb-shut ' : onRight ? 'border-l border-ink-300/25 ' : 'border-r border-ink-300/25 ') +
         (resizing ? '' : 'sb-glide ') +
         (compactNav ? 'sidebar-narrow' : '')
       }
@@ -832,7 +841,8 @@ export function Sidebar({
         <div
           onMouseDown={startResize}
           className={
-            'sb-handle absolute right-0 top-0 z-40 h-full w-1.5 cursor-col-resize select-none ' +
+            'sb-handle absolute top-0 z-40 h-full w-1.5 cursor-col-resize select-none ' +
+            (onRight ? 'left-0 ' : 'right-0 ') +
             (resizing ? 'bg-brand-400/60' : 'hover:bg-brand-400/40')
           }
         />
@@ -854,10 +864,12 @@ export function Sidebar({
             'press flex shrink-0 items-center justify-center rounded-lg border-none bg-transparent p-1.5 text-ink-400 outline-none transition duration-200 hover:bg-ink-300/15 hover:text-ink-900 focus-visible:ring-2 focus-visible:ring-brand-300 ' +
             // `invisible`, not opacity: it has to go in the same frame the
             // corner button takes its place, and opacity is on its transition.
-            (collapsed || returning ? 'invisible' : '')
+            (collapsed || returning ? 'invisible' : '') +
+            // On the right it sits at the header's notes-side end, like it does on the left.
+            (onRight ? ' order-first' : '')
           }
         >
-          <Icon name="panelLeft" className="h-4 w-4" />
+          <Icon name="panelLeft" className={'h-4 w-4' + (onRight ? ' -scale-x-100' : '')} />
         </button>
       </div>
 
@@ -1649,12 +1661,13 @@ export function Sidebar({
         className={
           // No Tailwind `transition`: `.sb-corner` (app.css) carries the full
           // list, since the slide in and out needs its own timings.
-          'sb-corner press btn-edge fixed left-2 top-3 z-40 flex items-center justify-center rounded-lg border border-ink-300/30 bg-surface/90 p-1.5 text-ink-500 shadow-card backdrop-blur hover:text-ink-900 focus-visible:ring-2 focus-visible:ring-brand-300 ' +
+          'sb-corner press btn-edge fixed top-3 z-40 flex items-center justify-center rounded-lg border border-ink-300/30 bg-surface/90 p-1.5 text-ink-500 shadow-card backdrop-blur hover:text-ink-900 focus-visible:ring-2 focus-visible:ring-brand-300 ' +
           // on its way home it is only a picture of the header button
+          (onRight ? 'sb-on-right right-2 ' : 'left-2 ') +
           (returning ? 'pointer-events-none' : collapsed && !peek ? 'sb-tucked' : '')
         }
       >
-        <Icon name="panelLeft" className="h-4 w-4" />
+        <Icon name="panelLeft" className={'h-4 w-4' + (onRight ? ' -scale-x-100' : '')} />
       </button>
     )}
     </>

@@ -16,7 +16,8 @@ import {
   isArchiveName,
   shownEmoji,
   type EmojiStyle,
-  type Space
+  type Space,
+  type SidebarSide
 } from '../../../shared/settings'
 import { ACCENT_MODES, CORNER_STYLES, DENSITIES, EDITOR_WIDTHS, resolveTheme, TEXT_TONES, THEMES } from './model'
 import { AccentPicker } from './AccentPicker'
@@ -1502,6 +1503,39 @@ export function EditorWidthSection({ space, onChange }: SpaceProps): React.JSX.E
               className={'mode-btn' + (on ? ' on' : '')}
               aria-pressed={on}
               onClick={() => onChange({ editorWidth: w.id })}
+            >
+              <span className="t">{w.label}</span>
+              <span className="s">{w.hint}</span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+const SIDEBAR_SIDES: { id: SidebarSide; label: string; hint: string }[] = [
+  { id: 'left', label: 'Left', hint: 'The usual place' },
+  { id: 'right', label: 'Right', hint: 'Notes open on the left' }
+]
+
+export function SidebarSideSection({ space, onChange }: SpaceProps): React.JSX.Element {
+  return (
+    <section className="settings-group">
+      <h3>Left or right</h3>
+      <p className="hint">
+        Which side of the window the sidebar sits on. Its edge, the strip you drag to resize it and the
+        Show sidebar button all move with it.
+      </p>
+      <div className="mode-row">
+        {SIDEBAR_SIDES.map((w) => {
+          const on = space.sidebarSide === w.id
+          return (
+            <button
+              key={w.id}
+              className={'mode-btn' + (on ? ' on' : '')}
+              aria-pressed={on}
+              onClick={() => onChange({ sidebarSide: w.id })}
             >
               <span className="t">{w.label}</span>
               <span className="s">{w.hint}</span>
