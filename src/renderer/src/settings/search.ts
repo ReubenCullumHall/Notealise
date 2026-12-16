@@ -80,6 +80,7 @@ export const SEARCH_INDEX: SearchEntry[] = [
   // Look → Every space. The basics (theme, corners, accent, fonts) sit above
   // the folds, so they carry no `disclosure`.
   { section: 'customisation', label: 'Look', anchor: 'Theme', hint: 'Theme, colours, fonts and the page, for every space at once.', keywords: 'customisation customization customise customize appearance personalise personalize style design look feel' },
+  { section: 'customisation', label: 'Packs', hint: 'A ready-made look in one tick — Maths, Writing, Revision, Easy reading, Journal or your own — for every space.', keywords: 'pack packs ready made readymade bundle maths math writing revision easy reading journal study one click quick look style' },
   { section: 'customisation', label: 'Theme', hint: 'Light, dark, extra dark or slate, applied to the whole app.', keywords: 'dark mode light mode night mode black extra dark slate grey gray blue grey blue gray navy grey mode gray mode appearance colour scheme color scheme white background grey background gray background bright darker lighter system automatic oled amoled' },
   { section: 'customisation', label: 'Corners', hint: 'Sharp, rounded or extra round — the shape of every button, tab and panel.', keywords: 'corner rounded round rounder roundness sharp square squared radius edges shape soft softer boxy curved curve' },
   { section: 'customisation', label: 'Accent colour', hint: 'The colour headings, titles and switches take.', keywords: 'accent color colour highlight brand main tint hue personalise personalize' },
@@ -135,6 +136,7 @@ export const SEARCH_INDEX: SearchEntry[] = [
   { section: 'spaces', label: 'Space name', anchor: 'Name', hint: 'What a space is called.', keywords: 'rename space title name' },
   { section: 'spaces', label: 'Representational emoji', hint: 'Shown on the switcher and the tab above, so you can tell spaces apart.', keywords: 'emoji icon space icon avatar colour color accent monochrome mono full colour' },
   { section: 'spaces', label: 'Delete a space', anchor: 'Delete space', hint: 'Remove a space and send its folder to your computer’s bin.', keywords: 'delete remove space folder rid' },
+  { section: 'spaces', label: 'Packs for this space', anchor: 'Packs', hint: 'Give one space a ready-made look in one tick.', keywords: 'pack packs ready made bundle maths math writing revision easy reading journal study one space' },
   { section: 'spaces', label: 'Saved presets', hint: 'Reusable looks you can apply to any space.', keywords: 'preset presets template save look apply' },
 
   { section: 'archive', label: 'Archive', hint: 'The archive’s own look — theme, colours, sidebar — apart from your spaces.', keywords: 'archive archived old notes put away storage long term shelf look theme colour customise' },

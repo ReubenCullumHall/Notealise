@@ -29,6 +29,7 @@ import { SpaceForm } from './SpaceForm'
 import type { FontLibrary } from './useInstalledFonts'
 import { findAction, SLOT_LABELS } from '../editor/commands'
 import { PRESET_DRAG, PresetLibrary, type PresetActions } from './Presets'
+import { PacksSection } from './Packs'
 import { ALL_PARTS, vaultName, type SpacePreset } from '../../../shared/presets'
 import { HelpTip } from '../Tooltip'
 import { claimEscape } from './escapeClaims'
@@ -256,11 +257,17 @@ export function Spaces({
     setBusy(true)
     try {
       const folder = await actions.onCreateSpace()
-      if (folder) onChange(withNewSpace(settings, folder))
+      if (folder) {
+        onChange(withNewSpace(settings, folder))
+        setJustMade(folder)
+      }
     } finally {
       setBusy(false)
     }
   }
+  /** The space just made with +, which gets a "start it with a pack?" line above the Packs cards
+   *  (Reuben, 2026-12-15) until a pack is ticked, Skip is pressed or another space is opened. */
+  const [justMade, setJustMade] = useState<string | null>(null)
   const [nameNote, setNameNote] = useState('')
   /** bumped to put the Name box back to the real name after a refused rename */
   const [nameResets, setNameResets] = useState(0)
@@ -276,7 +283,10 @@ export function Spaces({
     setBusy(true)
     try {
       const actual = await actions.onRenameSpace(space.folder, to)
-      if (actual) onChange(withSpaceRenamed(settings, space.folder, actual))
+      if (actual) {
+        onChange(withSpaceRenamed(settings, space.folder, actual))
+        if (justMade === space.folder) setJustMade(actual)
+      }
     } finally {
       setBusy(false)
     }
@@ -590,6 +600,30 @@ export function Spaces({
             than sitting above the settings you came to change. */}
         <div className="pt-3">
           <DisclosureGroup>
+            {space.folder && (
+              <PacksSection
+                spaces={[space]}
+                scope="one"
+                source={space}
+                onWrite={(patchFor) => {
+                  setJustMade(null)
+                  patch(patchFor(space))
+                }}
+                userPacks={settings.userPacks}
+                onUserPacks={(userPacks) => onChange({ userPacks })}
+                fontLibrary={fontLibrary}
+                intro={
+                  justMade === space.folder && !space.pack ? (
+                    <p className="mt-2 flex items-center gap-2 text-[12px] text-ink-500">
+                      <span className="flex-1">New space — start it with a pack, or leave it as it is.</span>
+                      <button type="button" className="mini" onClick={() => setJustMade(null)}>
+                        Skip
+                      </button>
+                    </p>
+                  ) : undefined
+                }
+              />
+            )}
             <Disclosure
               label="Saved presets"
               hint={

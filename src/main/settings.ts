@@ -129,10 +129,12 @@ export async function getSettingsForWindow(): Promise<AppSettings> {
  *  on the other computer was quietly undone by any change here. */
 const handed = new Map<string, AppSettings>()
 
-/** Spaces are kept one by one, named by their folder; spaces archived whole by where they sit. */
+/** Spaces are kept one by one, named by their folder; spaces archived whole by where they sit; your own
+ *  packs by their id. */
 export const settingsKeyOf: KeyOf = (names) => {
   if (names.length !== 1) return undefined
-  const field = names[0] === 'spaces' ? 'folder' : names[0] === 'archivedSpaces' ? 'path' : null
+  const field =
+    names[0] === 'spaces' ? 'folder' : names[0] === 'archivedSpaces' ? 'path' : names[0] === 'userPacks' ? 'id' : null
   if (!field) return undefined
   return (item) => {
     const v = item && typeof item === 'object' ? (item as Record<string, unknown>)[field] : undefined

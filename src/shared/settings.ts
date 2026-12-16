@@ -27,7 +27,7 @@
 // only. Unavoidable without a schema-version refusal path — documented rather
 // than engineered around.
 
-import { isColorToken, type ColorToken } from './palette'
+import { COLOR_NAMES, isColorToken, type ColorToken } from './palette'
 import { DEFAULT_PALETTE, normalizeHex, normalizePalette } from './color'
 import {
   normalizePageLookIntensity,
@@ -334,13 +334,40 @@ export interface Space {
    *  (where the accent is picked) — see SpacePage.tsx and SpaceAppearance in
    *  Spaces.tsx. */
   pageLookAccent: boolean
+  /** The pack ticked on this space (Settings → Spaces / Look → Packs, Reuben 2026-12-15), and
+   *  what the space's pack settings were just before it was ticked — so unticking puts exactly
+   *  that back. null = no pack. Switching from one pack to another keeps the FIRST `before`.
+   *  Not part of a look (`SpaceLook` leaves it out), so a saved preset never carries it. */
+  pack: SpacePack | null
 }
+
+/** What a pack sets (shared/packs.ts): the page look, the fonts, the colours of bold, italic,
+ *  links and headings, and the sidebar spacing — never the theme, accent or corners (Reuben's
+ *  calls, 2026-12-15). */
+export const PACK_KEYS = ['pageLook', 'font', 'dyslexiaFont', 'formatColors', 'density'] as const
+export type PackKey = (typeof PACK_KEYS)[number]
+/** A pack's settings, or a space's settings from before one — only the keys it names. */
+export type PackLook = Partial<Pick<Space, PackKey>>
+export interface SpacePack {
+  /** a built-in pack's id (shared/packs.ts) or one of `AppSettings.userPacks` */
+  id: string
+  before: PackLook
+}
+/** A pack someone saved themselves ("Save as a pack"). */
+export interface UserPack {
+  /** random, `u-` + letters; never a built-in id */
+  id: string
+  name: string
+  look: PackLook
+}
+/** How many packs of your own can be saved. */
+export const USER_PACK_MAX = 24
 
 /** A space's whole look, with the question of *which folder* removed — every
  *  field of `Space` except its identity. This is what a preset carries
  *  (`shared/presets.ts`), and what pouring one onto a space writes: the folder
  *  and the notes in it are never part of the deal. */
-export type SpaceLook = Omit<Space, 'folder' | 'num'>
+export type SpaceLook = Omit<Space, 'folder' | 'num' | 'pack'>
 
 /** The kinds of formatting a space can colour, in the order Settings lists
  *  them. A storage format (they are keys in settings.json) — add freely, never
@@ -359,7 +386,10 @@ export const FORMAT_KINDS = [
 ] as const
 export type FormatKind = (typeof FORMAT_KINDS)[number]
 /** `tc` paints the text, `hl` behind it — the same two layers a selection's
- *  colour has. Either, both or neither; '' is unset. */
+ *  colour has. Either, both or neither; '' is unset. Each is a `#rrggbb` (the
+ *  same on every theme) or a palette NAME such as `amber` (2026-12-15, for packs):
+ *  a name paints through `--tc-NAME` / `--hl-NAME`, which have their own light and
+ *  dark shades, so a pack's highlight stays readable in dark — `formatColorCss`. */
 export interface FormatColor {
   tc: string
   hl: string
@@ -370,16 +400,30 @@ export function emptyFormatColors(): FormatColors {
   return Object.fromEntries(FORMAT_KINDS.map((k) => [k, { tc: '', hl: '' }])) as FormatColors
 }
 
-/** Junk in, every kind out, each colour a `#rrggbb` or ''. */
+/** One stored note colour: a `#rrggbb`, a palette name, or ''. */
+function normalizeFormatColor(v: unknown): string {
+  const hex = normalizeHex(v)
+  if (hex) return hex
+  return typeof v === 'string' && (COLOR_NAMES as readonly string[]).includes(v) ? v : ''
+}
+
+/** Junk in, every kind out, each colour a `#rrggbb`, a palette name or ''. */
 export function normalizeFormatColors(raw: unknown): FormatColors {
   const src = isPlainObject(raw) ? raw : {}
   const out = emptyFormatColors()
   for (const k of FORMAT_KINDS) {
     const v = src[k]
     if (!isPlainObject(v)) continue
-    out[k] = { tc: normalizeHex(v.tc) ?? '', hl: normalizeHex(v.hl) ?? '' }
+    out[k] = { tc: normalizeFormatColor(v.tc), hl: normalizeFormatColor(v.hl) }
   }
   return out
+}
+
+/** The CSS for one stored note colour: a hex as itself, a palette name through the theme's own
+ *  shade of it (`var(--tc-amber)` / `var(--hl-amber)`), '' as nothing. */
+export function formatColorCss(v: string, layer: 'tc' | 'hl'): string | null {
+  if (!v) return null
+  return v.startsWith('#') ? v : `var(--${layer}-${v})`
 }
 
 /** Split a space into "which folder" and "how it looks".
@@ -390,7 +434,7 @@ export function normalizeFormatColors(raw: unknown): FormatColors {
  *  the space it was taken from was edited afterwards would be a bug nothing in
  *  the type system could see. */
 export function spaceLook(s: Space): SpaceLook {
-  const { folder: _folder, num: _num, ...look } = s
+  const { folder: _folder, num: _num, pack: _pack, ...look } = s
   return {
     ...look,
     toolbarSlots: [...s.toolbarSlots],
@@ -578,6 +622,9 @@ export interface AppSettings {
    *  first, at most SAVED_COLORS_MAX. Not the same list as a space's
    *  `colorPalette`, which is what the sidebar's row colours offer. */
   savedColors: string[]
+  /** Packs you saved yourself (Settings → Packs → Save as a pack), beside the five built in.
+   *  Kept with the notes folder's settings, like the page looks you collected. */
+  userPacks: UserPack[]
 }
 
 /** How many recent colours every picker shows. */
@@ -645,7 +692,8 @@ export const DEFAULT_SPACE: Space = {
   dyslexiaFont: '',
   tint: '',
   pageLookIntensity: PAGE_LOOK_INTENSITY_DEFAULT,
-  pageLookAccent: false
+  pageLookAccent: false,
+  pack: null
 }
 
 /** The archive's folder name when the vault doesn't already have one. */
@@ -703,7 +751,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pageLookLibrary: [],
   tintLibrary: [],
   recentColors: [],
-  savedColors: []
+  savedColors: [],
+  userPacks: []
 }
 
 /** A brand-new space, defaults throughout. Every array on DEFAULT_SPACE is
@@ -872,8 +921,42 @@ function normalizeSpace(raw: unknown, legacy: LegacyChrome = {}): Space {
     dyslexiaFont: shortString(s.dyslexiaFont),
     tint: shortString(s.tint),
     pageLookIntensity: normalizePageLookIntensity(s.pageLookIntensity),
-    pageLookAccent: typeof s.pageLookAccent === 'boolean' ? s.pageLookAccent : DEFAULT_SPACE.pageLookAccent
+    pageLookAccent: typeof s.pageLookAccent === 'boolean' ? s.pageLookAccent : DEFAULT_SPACE.pageLookAccent,
+    pack: normalizeSpacePack(s.pack)
   }
+}
+
+/** Only the pack keys that are there, each checked the way `normalizeSpace` checks it. */
+export function normalizePackLook(raw: unknown): PackLook {
+  const s = isPlainObject(raw) ? raw : {}
+  const out: PackLook = {}
+  if ('pageLook' in s) out.pageLook = migratePageLook(shortString(s.pageLook))
+  if ('font' in s) out.font = shortString(s.font)
+  if ('dyslexiaFont' in s) out.dyslexiaFont = shortString(s.dyslexiaFont)
+  if ('formatColors' in s) out.formatColors = normalizeFormatColors(s.formatColors)
+  if (DENSITIES.includes(s.density as DensityId)) out.density = s.density as DensityId
+  return out
+}
+
+const PACK_ID = /^[a-z0-9-]{1,40}$/
+
+function normalizeSpacePack(raw: unknown): SpacePack | null {
+  if (!isPlainObject(raw) || typeof raw.id !== 'string' || !PACK_ID.test(raw.id)) return null
+  return { id: raw.id, before: normalizePackLook(raw.before) }
+}
+
+function normalizeUserPacks(raw: unknown): UserPack[] {
+  if (!Array.isArray(raw)) return []
+  const out: UserPack[] = []
+  for (const p of raw) {
+    if (!isPlainObject(p) || typeof p.id !== 'string' || !PACK_ID.test(p.id) || !p.id.startsWith('u-')) continue
+    if (out.some((q) => q.id === p.id)) continue
+    const name = typeof p.name === 'string' ? p.name.trim().slice(0, 40) : ''
+    if (!name) continue
+    out.push({ id: p.id, name, look: normalizePackLook(p.look) })
+    if (out.length >= USER_PACK_MAX) break
+  }
+  return out
 }
 
 /** Give every space a number of its own: one it already has is kept, and a
@@ -1033,7 +1116,8 @@ export function normalizeSettings(raw: unknown): AppSettings {
     pageLookLibrary: normalizePageLookLibrary(s.pageLookLibrary),
     tintLibrary: normalizeTintLibrary(s.tintLibrary),
     recentColors: normalizePalette(s.recentColors, RECENT_COLORS_MAX),
-    savedColors: normalizePalette(s.savedColors, SAVED_COLORS_MAX)
+    savedColors: normalizePalette(s.savedColors, SAVED_COLORS_MAX),
+    userPacks: normalizeUserPacks(s.userPacks)
   }
 }
 

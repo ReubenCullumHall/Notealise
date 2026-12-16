@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormatColors, FormatKind, Space } from '../../../shared/settings'
+import { formatColorCss, type FormatColors, type FormatKind, type Space } from '../../../shared/settings'
 import { paletteEntry } from '../../../shared/palette'
 import { ColorField } from '../color/Picker'
 import { Icon } from '../icons'
@@ -174,7 +174,7 @@ export function FormatColours({
                     // its own preview.
                     <span
                       className={'rounded-[3px] px-0.5 text-[13px] text-ink-900 ' + row.sample}
-                      style={{ color: first.tc || undefined, background: first.hl || undefined }}
+                      style={{ color: formatColorCss(first.tc, 'tc') ?? undefined, background: formatColorCss(first.hl, 'hl') ?? undefined }}
                     >
                       {row.label}
                     </span>
@@ -210,7 +210,9 @@ export function FormatColours({
                       ? 'Tick a heading first'
                       : mixed
                         ? 'These headings have different colours — picking one sets them all'
-                        : hex || 'Normal text colour — click to choose one'
+                        : hex
+                          ? paletteEntry(hex)?.label ?? hex
+                          : 'Normal text colour — click to choose one'
                   }
                   onClick={() => !none && setEditing(open ? null : row.id)}
                   className={
@@ -220,7 +222,7 @@ export function FormatColours({
                       : 'border border-dashed border-ink-300/50 bg-transparent hover:border-ink-400') +
                     (none ? ' opacity-40' : '')
                   }
-                  style={hex && !mixed ? { background: hex } : undefined}
+                  style={hex && !mixed ? { background: formatColorCss(hex, layer) ?? undefined } : undefined}
                 />
 
                 <button
@@ -261,7 +263,8 @@ export function FormatColours({
                       </button>
                     </div>
                     <ColorField
-                      value={hex || START}
+                      // a pack's colour is a palette name; the picker works in hexes
+                      value={(hex && (paletteEntry(hex)?.hex ?? hex)) || START}
                       onChange={(next) => write(kinds, layer, next)}
                     />
                   </div>

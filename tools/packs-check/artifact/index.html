@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notealise setting packs — mock-up</title>
+<meta name="claude:search" content="The plan page for a notes app feature called Packs, now built: five ready-made looks (Maths, Writing, Revision, Easy reading, Journal) switched on with one tick. Shows real screenshots of each pack applied to the same note in light and dark, three places the Packs section could sit in Settings, and a table of every setting each pack changes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f5,#121212);--card:light-dark(#ffffff,#1b1b1b);--ink:light-dark(#1a1a19,#e6e6e3);--mute:light-dark(#6a6a68,#9a9a97);--line:light-dark(#e3e3df,#2c2c2a);--acc:light-dark(#2f6fb0,#6fb0ee);--warn:light-dark(#9a5b00,#f0b45a);--warnbg:light-dark(#fff4e0,#2a2112)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:28px;margin-bottom:6px}h3{font-size:20px}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 80px}
+section{margin-top:56px}
+p{margin:6px 0;max-width:72ch}
+.lede{color:var(--mute);font-size:17px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 0}
+.nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--card);padding:7px 12px;border-radius:999px;font-size:14px}
+.ask{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-top:22px}
+.ask ol{margin:8px 0 0;padding-left:22px}.ask li{margin:6px 0}
+.tag{display:inline-block;font:600 13px Inter,sans-serif;background:var(--ink);color:var(--bg);border-radius:6px;padding:1px 7px;margin-right:6px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.places{display:grid;gap:28px;margin-top:18px}
+.place{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.place h3{margin-bottom:4px}
+.pro{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px 24px;margin:10px 0 14px;font-size:15px}
+.pro b{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.rec{color:var(--acc);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.bar button{font:500 15px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px}
+.pk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.pk h3{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.pk h3 small{font:400 14px Inter,sans-serif;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--card)}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;white-space:nowrap}
+th{font-weight:600;position:sticky;top:0;background:var(--card)}
+td:first-child{color:var(--mute)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.hl{padding:0 4px;border-radius:3px;color:#1a1a19}
+.off{color:var(--mute)}
+.warn{background:var(--warnbg);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:10px;padding:14px 18px;margin-top:14px}
+.warn h3{color:var(--warn);font-size:18px;margin-bottom:6px}
+.warn ul{margin:6px 0 0;padding-left:20px}.warn li{margin:6px 0}
+.small{font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Packs — built, ready for you to try</h1>
+  <p class="lede">Five ready-made looks plus your own, one tick each. Every picture below is the real app with the new code (a hidden test copy), not a mock-up.</p>
+  <nav class="nav">
+    <a href="#try">Try it</a>
+    <a href="#built">What it looks like</a>
+    <a href="#packs">The five, on one note</a>
+    <a href="#settings">What each one changes</a>
+    <a href="#decided">Decided</a>
+    <a href="#problems">Known problems</a>
+  </nav>
+
+  <div class="ask" id="try">
+    <strong>Your move — try it in your test app</strong>
+    <ol>
+      <li>Start the test app (<code>npm run dev</code> in notes-app-mac).</li>
+      <li>Settings → Spaces → pick a space → open the <b>Packs</b> fold, under the emoji. Tick <b>Maths</b> and open a note. Then untick it: your old look should come back exactly.</li>
+      <li>Settings → Look → Every space → <b>Packs</b>, above Theme: tick one and every space gets it.</li>
+      <li>Make a new space with + on Settings → Spaces: you should see "New space — start it with a pack".</li>
+    </ol>
+    <p class="small">The first tick of Maths, Writing or Easy reading downloads its font, so it needs internet once. Not tried on Windows.</p>
+  </div>
+
+  <section id="built">
+    <h2>What it looks like</h2>
+    <div class="places" id="places"></div>
+  </section>
+
+  <section id="packs">
+    <h2>The five, on the same note</h2>
+    <p>Same note, same window, same crop. "No pack" is the app as it is today. Theme and accent are never touched.</p>
+    <div class="bar" role="group" aria-label="Light or dark">
+      <button id="b-light" aria-pressed="true">Light</button>
+      <button id="b-dark" aria-pressed="false">Dark</button>
+    </div>
+    <div class="cmp" id="cmp"></div>
+  </section>
+
+  <section id="settings">
+    <h2>What each pack changes</h2>
+    <p>Blank means the pack leaves that setting as you had it. Colours are the app's own palette names, so each one has its own light and dark shade.</p>
+    <div class="scroll"><table id="tbl"></table></div>
+    <p class="small">Never changed by a pack: theme, accent colour, corners, page width, path bar, links strip, how strongly the page pattern draws, the space's emoji and name, sidebar side, format buttons.</p>
+  </section>
+
+  <section id="decided">
+    <h2>Decided (your answers, 2026-12-15)</h2>
+    <div class="ask" style="margin-top:12px">
+      <ul style="margin:0;padding-left:20px">
+        <li><b>Folded (2026-12-16):</b> Packs is a closed fold on both pages, so it doesn't crowd the other settings. Its one line says which pack is on. It opens itself for a new space.</li>
+        <li><b>Where:</b> on each space's page (ticks that space) and on Look → Every space (ticks every space).</li>
+        <li><b>A pack sets:</b> page look, fonts, the colours of headings, bold, italic and links, and sidebar spacing.</li>
+        <li><b>Corners:</b> left alone.</li>
+        <li><b>Untick:</b> back to exactly how it was. Switching packs goes back through your first look.</li>
+        <li><b>Hand changes:</b> the pack stays ticked and says "Changed since you ticked it".</li>
+        <li><b>Your own packs:</b> hold the same settings as the five.</li>
+        <li><b>Revision in dark:</b> a darker highlight. Done by using the palette's own dark shade.</li>
+        <li><b>New space:</b> a "start it with a pack" line with Skip.</li>
+        <li><b>Fonts:</b> Maths IBM Plex Sans, Writing Lora, Easy reading Lexend, Journal Fraunces. The five packs stay as they are.</li>
+      </ul>
+    </div>
+    <p class="small">Checklist: plan ✓ · build ✓ · checked in a hidden copy ✓ · your try ☐ · Windows ☐ · changelog ☐ · shipped ☐</p>
+  </section>
+
+  <section id="problems">
+    <h2>Known problems</h2>
+    <div class="warn">
+      <h3>Still open</h3>
+      <ul>
+        <li><b>Card samples before a font downloads.</b> Writing's and Easy reading's little card samples show a stand-in font until Lora or Lexend has been fetched (after the first tick).</li>
+        <li><b>Deleting your own pack while it's ticked</b> leaves those spaces looking the same, with no tick. Ticking another pack, or nothing, still goes back to the first look.</li>
+        <li><b>Not tried:</b> Windows, a real slow or offline connection on the first tick, and the packaged app.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<script>
+{
+const shots = [
+  ['built-1-maths-ticked-settings','Settings → Spaces → a space: Packs under the emoji, Maths ticked'],
+  ['built-5-every-space-journal','Look → Every space: Packs above Theme, Journal ticked for every space'],
+  ['built-1-maths-note','A note with Maths on: graph paper, blue headings'],
+  ['built-4-revision-dark','Revision in dark: the bold highlight takes the darker shade'],
+  ['built-6-own-pack','Your own pack, saved with "Save as a pack"'],
+  ['built-7-new-space','A new space: "New space — start it with a pack", with Skip']
+];
+document.getElementById('places').innerHTML = shots.map(([f, c]) => `
+  <div class="place"><figure><img src="img/${f}.jpg" alt="${c}" loading="lazy"><figcaption>${c}</figcaption></figure></div>`).join('');
+
+const packs = [
+  {slug:'no-pack', name:'No pack', note:'the app today'},
+  {slug:'maths', name:'📐 Maths', note:'graph paper, Plex, blue'},
+  {slug:'writing', name:'✒️ Writing', note:'lined, Lora, soft italics'},
+  {slug:'revision', name:'🗂️ Revision', note:'highlighter bold, colour per heading'},
+  {slug:'easy-reading', name:'👓 Easy reading', note:'Lexend, roomy, plain page'},
+  {slug:'journal', name:'📓 Journal', note:'worn page, Fraunces, no colour'}
+];
+let scheme = 'light';
+const drawCmp = () => {
+  document.getElementById('cmp').innerHTML = packs.map(p => `
+    <div class="pk"><h3>${p.name} <small>${p.note}</small></h3>
+    <figure><img src="img/note-${p.slug}-${scheme}.jpg" alt="${p.name} pack on the sample note, ${scheme}" loading="lazy"></figure></div>`).join('');
+};
+drawCmp();
+const setScheme = s => { scheme = s; document.getElementById('b-light').setAttribute('aria-pressed', s==='light'); document.getElementById('b-dark').setAttribute('aria-pressed', s==='dark'); drawCmp(); };
+document.getElementById('b-light').addEventListener('click', () => setScheme('light'));
+document.getElementById('b-dark').addEventListener('click', () => setScheme('dark'));
+
+const C = {coral:'#e07b5c',amber:'#d7a542',teal:'#45b0ad',sky:'#4ba0dd',slate:'#7386a5',indigo:'#8e7edd',violet:'#b283d8'};
+const t = n => `<span class="sw" style="background:${C[n]}"></span>${n} text`;
+const h = n => `<span class="hl" style="background:${C[n]}">${n}</span> highlight`;
+const off = s => `<span class="off">${s}</span>`;
+const cols = ['Maths','Writing','Revision','Easy reading','Journal'];
+const rows = [
+  ['Page look', 'Graph paper','Lined','Lined','Plain','Worn page'],
+  ['Notes font', 'IBM Plex Sans','Lora','','','Fraunces'],
+  ['Easier reading font', '','','','Lexend',''],
+  ['Sidebar spacing', 'Compact','','','Large',''],
+  ['Headings 1–4', t('sky'),off('none'),'1 '+t('coral')+'<br>2 '+t('amber')+'<br>3–4 '+t('teal'),off('none'),off('none')],
+  ['Bold', t('sky'),off('none'),h('amber'),off('none'),off('none')],
+  ['Italic', t('slate'),t('slate'),t('violet'),off('none'),off('none')],
+  ['Note links', t('teal'),off('none'),t('violet'),t('indigo'),off('none')],
+  ['Web links', t('teal'),off('none'),t('sky'),t('indigo'),off('none')]
+];
+document.getElementById('tbl').innerHTML = `<thead><tr><th>Setting</th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>` +
+  rows.map(r => `<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('') + '</tbody>';
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 import { Icon } from '../icons'
 import { HelpTip } from '../Tooltip'
 import { SpaceForm } from './SpaceForm'
+import { PacksSection } from './Packs'
+import { DisclosureGroup } from './Spaces'
 import { activeOrFirstSpace, type AppSettings, type Space } from '../../../shared/settings'
 import type { FontLibrary } from './useInstalledFonts'
 
@@ -85,6 +87,20 @@ export function Customisation({
           Set one space instead →
         </button>
       </div>
+
+      {/* Above the form: the quickest way to a whole look, so it comes before the single settings.
+          A closed fold, so it doesn't push Theme and the rest down. */}
+      <DisclosureGroup>
+      <PacksSection
+        spaces={spaces}
+        scope="every"
+        source={shown}
+        onWrite={(patchFor) => onChange({ spaces: spaces.map((s) => ({ ...s, ...patchFor(s) })) })}
+        userPacks={settings.userPacks}
+        onUserPacks={(userPacks) => onChange({ userPacks })}
+        fontLibrary={fontLibrary}
+      />
+      </DisclosureGroup>
 
       <SpaceForm
         space={shown}

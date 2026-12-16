@@ -6,7 +6,7 @@
 import { hexToHsv, normalizeHex, rgbChannels } from '../../../shared/color'
 import { findPageLook, parseTint, PAGE_LOOK_INTENSITY_DEFAULT } from '../../../shared/looks'
 import { PALETTE, paletteEntry, splitToken } from '../../../shared/palette'
-import { activeSpace, FORMAT_KINDS, type AppSettings, type ResolvedThemeId, type Space } from '../../../shared/settings'
+import { activeSpace, FORMAT_KINDS, formatColorCss, type AppSettings, type ResolvedThemeId, type Space } from '../../../shared/settings'
 import { findFont, fontCssValue, type FontFallback } from './fonts'
 import { ensureInstalledFontsLoaded, findInstalledFont } from './fontLoader'
 
@@ -541,7 +541,7 @@ export function applySettings(s: AppSettings): void {
     const c = a.formatColors[k]
     for (const layer of ['tc', 'hl'] as const) {
       const name = `--fmt-${k}-${layer}`
-      setVar(root, name, c[layer] || null)
+      setVar(root, name, formatColorCss(c[layer], layer))
     }
   }
 }
