@@ -50,7 +50,8 @@ def check(name: str, ok, detail: str = '') -> None:
 def write(rel: str, text: str, age_days: int = 0) -> None:
     p = VAULT / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text, newline='\n')  # LF on every machine (Windows Python would write CRLF)
+    with open(p, 'w', newline='\n') as f:  # LF on every machine (Windows Python would write CRLF);
+        f.write(text)                      # open(), not write_text(newline=) — that needs Python 3.10, the Mac has 3.9
     if age_days:
         t = time.time() - age_days * DAY
         os.utime(p, (t, t))
@@ -209,7 +210,7 @@ def main() -> None:
             page.locator('[role="tab"]', has_text='Index').click(button='right')
             items = menu(page)
             page.screenshot(path=str(SHOTS / '1-tab-menu.png'))
-            check('1 tab right-click lists Move to archive + Close', items == ['Move to archive', 'Close Index'], str(items))
+            check('1 tab right-click lists Move to archive + Close', items == ['Move to archive', 'Earlier versions…', 'Save as…', 'Print…', 'Close Index'], str(items))  # Nov: + Earlier versions, Save as, Print
             pick(page, 'Move to archive')
             check('1 the note moved into the archive', (VAULT / 'Archive/Index.md').exists()
                   and not (VAULT / 'Revision/Index.md').exists())
@@ -249,7 +250,7 @@ def main() -> None:
                   strip.count('Index') == 1, strip.replace('\n', ' '))
             page.locator('[role="tab"]', has_text='Old trip').click(button='right')
             items = menu(page)
-            check('3 an archived note’s tab offers Put back…', items == ['Put back…', 'Close Old trip'], str(items))
+            check('3 an archived note’s tab offers Put back…', items == ['Put back…', 'Earlier versions…', 'Save as…', 'Print…', 'Close Old trip'], str(items))
             page.keyboard.press('Escape')
             time.sleep(0.4)
             line.get_by_role('button', name='Put back').click()

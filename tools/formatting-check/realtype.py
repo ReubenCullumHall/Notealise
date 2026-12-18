@@ -63,7 +63,7 @@ def leave(page):
 
 out = {'hand': [], 'keys': []}
 with sync_playwright() as p:
-    b = p.chromium.connect_over_cdp('http://localhost:9333')
+    b = p.chromium.connect_over_cdp(f"http://localhost:{os.environ.get('PORT', '9333')}")
     page = b.contexts[0].pages[0]
     page.emulate_media(color_scheme='light', reduced_motion='reduce')
     page.wait_for_timeout(500)

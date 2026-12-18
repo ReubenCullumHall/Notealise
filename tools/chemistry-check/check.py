@@ -147,6 +147,8 @@ try:
         row.click(button='right')
         time.sleep(0.3)
         page.get_by_text('Save as…', exact=True).first.click()
+        # the PDF preview is a real PDF since 2026-11-26 (nothing to read inside) — the web page is the same drawing
+        page.locator('[role=radiogroup][aria-label=Format] [role=radio]', has_text='Web page').first.click()
         page.wait_for_selector('.saveas-sheet iframe')
         time.sleep(1.2)
         page.locator('.saveas-sheet').screenshot(path=str(RUN / 'save-as.png'))

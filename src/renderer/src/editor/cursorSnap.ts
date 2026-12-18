@@ -1,7 +1,7 @@
 import { Prec, type EditorState } from '@codemirror/state'
 import { syntaxTree } from '@codemirror/language'
-import { EditorView, keymap, ViewPlugin, type ViewUpdate } from '@codemirror/view'
-import { hiddenRunEnd } from './livePreview'
+import { Decoration, EditorView, keymap, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { hiddenRunEnd, livePreviewHidden } from './livePreview'
 import { isRaw } from './rawView'
 import { splitMarker } from './formatModel'
 import { tagStartOf } from './blockTags'
@@ -42,20 +42,76 @@ function linkEndsLine(state: EditorState, end: number): boolean {
   return false
 }
 
+/** Where the run of marks in `hidden` that covers `pos` ends (`pos` if none) —
+ *  hiddenRunEnd, over a given set rather than the one on screen now. */
+function runEndIn(hidden: DecorationSet, pos: number): number {
+  let end = pos
+  let grew = true
+  while (grew) {
+    grew = false
+    hidden.between(end, end + 1, (from, to) => {
+      if (from <= end && to > end) {
+        end = to
+        grew = true
+        return false
+      }
+      return undefined
+    })
+  }
+  return end
+}
+
 const snap = ViewPlugin.fromClass(
   class {
+    /** The marks that were hidden as of the last update — what you SAW when you clicked.
+     *  A click that lands inside bold, code, a link… reveals that span's marks before
+     *  this plugin runs (livePreview updates first), so the screen's set no longer shows
+     *  the closing `**` as hidden, and a click in the empty space right of the line
+     *  stayed before it: Enter then carried it down (safety net, 2026-12-16). */
+    seen: DecorationSet = Decoration.none
+    /** Where the last mouse press was, across the window — a click is only moved to the
+     *  line's end when it was in the empty space PAST the text, never on a letter: a
+     *  click on the last letter of bold words keeps you typing in bold. */
+    downX = -Infinity
+
+    constructor(view: EditorView) {
+      this.seen = livePreviewHidden(view)
+    }
+
     update(u: ViewUpdate): void {
+      const before = this.seen.map(u.changes)
+      this.seen = livePreviewHidden(u.view)
       if (!u.selectionSet || isRaw(u.state)) return
       const tr = u.transactions.find((t) => t.isUserEvent('select'))
       if (!tr) return
       const sel = u.state.selection.main
-      if (!sel.empty || u.state.selection.ranges.length !== 1) return
+      if (u.state.selection.ranges.length !== 1) return
+      if (!sel.empty) {
+        // A click in the empty space right of a line ending in a web link can come
+        // back from CodeMirror as a one-letter selection OF the link's hidden `](`
+        // (measured 2026-12-18) — and Enter then deleted it. A pointer selection that
+        // holds only marks hidden when you clicked, running to the line's end, is
+        // that click: put the cursor at the end of the line.
+        if (!tr.isUserEvent('select.pointer')) return
+        const line = u.state.doc.lineAt(sel.from)
+        const end = tagStartOf(u.state, line.from, line.text) ?? line.to
+        if (sel.to > end || runEndIn(before, sel.from) < end) return
+        const view = u.view
+        const { anchor, head } = sel
+        queueMicrotask(() => {
+          const now = view.state.selection.main
+          if (now.anchor !== anchor || now.head !== head || !this.pastText(view, sel.from)) return
+          view.dispatch({ selection: { anchor: end } })
+        })
+        return
+      }
       const pos = sel.head
       const was = u.startState.selection.main.head
       const doc = u.state.doc
       const line = doc.lineAt(pos)
       const leftward = was > pos && doc.lineAt(was).number === line.number && !tr.isUserEvent('select.pointer')
       let to: number | null = null
+      let onlyPast = false
       // A block's hidden link tag (` ^k3x9`, blockIds.ts) must go on ENDING the
       // line, so as far as the cursor is concerned the line ends where it starts.
       const tagAt = tagStartOf(u.state, line.from, line.text)
@@ -76,13 +132,34 @@ const snap = ViewPlugin.fromClass(
       } else if (!leftward && pos < end && hiddenRunEnd(u.view, pos) >= end) {
         // Before hidden marks that run to the end of the line (or to its tag).
         to = end
+      } else if (tr.isUserEvent('select.pointer') && pos < end && runEndIn(before, pos) >= end) {
+        // A click before marks that were hidden when you clicked (they show now,
+        // because the cursor landed inside them) — same answer: the line's end,
+        // if the click was in the empty space past the text.
+        to = end
+        onlyPast = true
       }
       if (to === null || to === pos) return
       const view = u.view
       // An update may not dispatch; do it straight after.
       queueMicrotask(() => {
-        if (view.state.selection.main.head === pos) view.dispatch({ selection: { anchor: to! } })
+        if (view.state.selection.main.head !== pos || (onlyPast && !this.pastText(view, pos))) return
+        view.dispatch({ selection: { anchor: to! } })
       })
+    }
+
+    /** Was the last press to the right of the text that ends at `pos`? (Read after the
+     *  update, where reading the layout is allowed.) */
+    pastText(view: EditorView, pos: number): boolean {
+      const at = view.coordsAtPos(pos, -1)
+      return !!at && this.downX > at.right + 1
+    }
+  },
+  {
+    eventHandlers: {
+      mousedown(e: MouseEvent) {
+        this.downX = e.clientX
+      }
     }
   }
 )

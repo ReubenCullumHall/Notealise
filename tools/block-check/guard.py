@@ -6,7 +6,7 @@ res = []
 def check(name, ok, detail=''):
     res.append(ok); print(('PASS ' if ok else 'FAIL ') + name + (f' — {detail}' if detail else ''))
 with sync_playwright() as p:
-    br = p.chromium.connect_over_cdp('http://127.0.0.1:9471')
+    br = p.chromium.connect_over_cdp(f"http://127.0.0.1:{__import__('os').environ.get('PORT', '9471')}")
     pg = br.contexts[0].pages[0]
     pg.set_viewport_size({'width': 1100, 'height': 1050})
     pg.emulate_media(color_scheme='dark', reduced_motion='reduce')

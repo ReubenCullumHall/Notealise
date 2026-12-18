@@ -7,7 +7,7 @@ BLOCKS = {'A': 'Para A first words', 'B': 'Para B middle words', 'C': 'Para C la
           'V1': 'data-name="Voice one"', 'V2': 'data-name="Voice two"', 'T': '| a | b |', 'M': '$$\nx^2\n$$'}
 fails = []
 with sync_playwright() as p:
-    br = p.chromium.connect_over_cdp('http://127.0.0.1:9471')
+    br = p.chromium.connect_over_cdp(f"http://127.0.0.1:{__import__('os').environ.get('PORT', '9471')}")
     pg = br.contexts[0].pages[0]
     errors = []
     pg.on('console', lambda m: errors.append(m.text) if m.type in ('error', 'warning') and 'crash' in m.text.lower() else None)

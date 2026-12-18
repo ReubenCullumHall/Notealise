@@ -77,8 +77,12 @@ def main():
             parts = list(kept.glob('*.part')) if kept.exists() else []
             size = parts[0].stat().st_size if parts else 0
             check('while recording, its pieces are on disk', len(parts) == 1 and size > 1000, f'{len(parts)} file(s), {size} bytes')
-            time.sleep(1.2)
-            size2 = parts[0].stat().st_size if parts else 0
+            # pieces come about once a second, but two can arrive together after a 2 s gap (measured 2026-12-16:
+            # 4.2 s → 6.2 s with nothing between) — so wait up to 3 s for growth, not one fixed 1.2 s look
+            t_grow, size2 = time.time(), size
+            while parts and size2 <= size and time.time() - t_grow < 3.0:
+                time.sleep(0.2)
+                size2 = parts[0].stat().st_size
             check('…and keep growing', size2 > size, f'{size} → {size2}')
             b.close()
         # the crash: kill the whole app, no chance to save

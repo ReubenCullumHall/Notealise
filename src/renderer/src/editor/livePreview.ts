@@ -526,7 +526,13 @@ const colorInner = Prec.highest(
 
 /** Where the unbroken run of hidden text starting at `pos` ends (`pos` itself if
  *  nothing hidden starts there). cursorSnap.ts uses it to tell "the cursor is
- *  just before a hidden `</u>` at the end of the line" from "inside the words". */
+ *  just before a hidden `</u>` at the end of the line" from "inside the words".
+ *  `livePreviewHidden` is the set itself — cursorSnap keeps the one from before a click. */
+export function livePreviewHidden(view: EditorView): DecorationSet {
+  return view.plugin(livePreviewPlugin)?.hidden ?? Decoration.none
+}
+
+/** Where the unbroken run of hidden text starting at `pos` ends — see above. */
 export function hiddenRunEnd(view: EditorView, pos: number): number {
   const hidden = view.plugin(livePreviewPlugin)?.hidden
   if (!hidden) return pos

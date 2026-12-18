@@ -239,6 +239,8 @@ try:
         until(lambda: new.read_text() == before_replace, 3)
         row = page.locator('.tree-row', has=page.locator('.tree-title', has_text='Renamed')).first
         row.click(button='right'); time.sleep(0.3); page.get_by_text('Save as…', exact=True).first.click()
+        # the PDF preview is a real PDF since 2026-11-26 (nothing to read inside) — the web page is the same drawing
+        page.locator('[role=radiogroup][aria-label=Format] [role=radio]', has_text='Web page').first.click()
         page.wait_for_selector('.saveas-sheet iframe'); time.sleep(1.4)
         frame = page.locator('.saveas-sheet iframe').element_handle().content_frame()
         sheet = frame.evaluate("""() => ({ charts: [...document.querySelectorAll('img[alt="Chart"]')].map((i) => ({ ok: i.complete && i.naturalWidth > 0, svg: i.src.startsWith('data:image/svg+xml') })), code: [...document.querySelectorAll('pre')].map((p) => p.innerText.slice(0, 30)), bad: document.querySelectorAll('[onerror], a[href^="javascript"]').length, plain: document.body.innerText })""")
