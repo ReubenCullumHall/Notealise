@@ -272,6 +272,9 @@ async function run(job: Job): Promise<void> {
   // once into userData (transcribeBase.ts). Jobs run one at a time, so only one downloads.
   let model = await baseFile(files().model)
   if (!model) {
+    // A Cancel pressed while the Base file was being looked for found nothing to stop, and the
+    // download (57 MB) then ran to the end (bug scan 2026-12-07, item 28).
+    if (job.cancelled) return void (await finish(job, { ok: false, reason: 'cancelled' }))
     job.download = new AbortController()
     send(job, { percent: 0, etaMs: null, waiting: 0, preparing: true })
     const got = await downloadBase(downloadedBasePath(), job.download.signal, (p) =>
@@ -388,7 +391,17 @@ export function transcribeBusy(): boolean {
  *  (tempSweep.ts). */
 export function stopAllTranscriptions(): void {
   for (const job of [...jobs.values()]) {
+    // A Base download's own clean-up is awaited too, so it never ran: its .part (up to 57 MB)
+    // stayed in userData/whisper (bug scan 2026-12-07, item 28). Same as macUpdate's dropPartialDmg.
+    const downloading = job.download !== null
     void cancel(job)
+    if (downloading) {
+      try {
+        rmSync(`${downloadedBasePath()}.part`, { force: true })
+      } catch {
+        // held — the next download writes over it
+      }
+    }
     try {
       rmSync(job.dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
     } catch {

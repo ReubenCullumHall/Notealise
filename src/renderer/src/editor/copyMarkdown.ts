@@ -146,7 +146,9 @@ function rangeMarkdown(state: EditorState, start: number, end: number): string {
     // in the hidden start itself: take all of it, or none of it for a part of one line
     from = multi || wholeLine ? a.from : a.from + lead.length
   } else if (from > a.from && multi && lead) {
-    head = lead.trimStart() + head
+    // with its indent, so a nested item stays level with the items copied after it — the
+    // whole copy is shifted left together after (dedent; bug scan 2026-12-07, item 17)
+    head = lead + head
   }
 
   // A code block or a table the selection starts inside of.

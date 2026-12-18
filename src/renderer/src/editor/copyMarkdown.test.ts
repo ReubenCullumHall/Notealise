@@ -87,6 +87,13 @@ describe('copying a selection with its formatting', () => {
     expect(copy('- top\n    - ⟦deep\n    - deeper⟧')).toBe('- deep\n- deeper')
   })
 
+  it('starting mid-way through a nested item keeps the next item beside it, not under it', () => {
+    // bug scan 2026-12-07, item 17: the first line lost its indent and the second kept it
+    expect(copy('- top\n    - de⟦ep\n    - deeper⟧')).toBe('- ep\n- deeper')
+    expect(copy('- top\n    - [ ] de⟦ep\n    - [x] deeper⟧')).toBe('- [ ] ep\n- [x] deeper')
+    expect(copy('- top\n    - de⟦ep\n- back out⟧')).toBe('- ep\n- back out')
+  })
+
   it('a selection starting inside a code block gets its fence', () => {
     expect(copy('```js\nconst a = 1\n⟦const b = 2⟧\n```')).toBe('```js\nconst b = 2\n```')
   })

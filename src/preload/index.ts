@@ -64,7 +64,7 @@ const api: VaultApi = {
   getWorkspace: () => ipcRenderer.invoke(CH.getWorkspace),
   updateEntry: (p, partial) => ipcRenderer.invoke(CH.updateEntry, p, partial),
   updateEntries: (paths, partial) => ipcRenderer.invoke(CH.updateEntries, paths, partial),
-  reorderEntries: (paths) => ipcRenderer.invoke(CH.reorderEntries, paths),
+  reorderEntries: (paths, sorted) => ipcRenderer.invoke(CH.reorderEntries, paths, sorted === true),
   trashEntries: (paths, origins) => ipcRenderer.invoke(CH.trashEntries, paths, origins),
   restoreEntries: (ids) => ipcRenderer.invoke(CH.restoreEntries, ids),
   purgeEntries: (ids) => ipcRenderer.invoke(CH.purgeEntries, ids),

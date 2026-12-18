@@ -190,8 +190,23 @@ export function walkPage(): DocxPage {
     if (id && !anchors.has(id) && document.getElementById(id)) anchors.set(id, `n${anchors.size + 1}`)
   })
 
-  const picFor = (el: Element): DocxPicRun | null => {
-    if (pics.length >= MAX_PICS) return null
+  const picFor = (el: Element): DocxPicRun | DocxText | null => {
+    if (pics.length >= MAX_PICS) {
+      // Past the limit a picture still says it was there, as the PDF's stand-ins do
+      // ("Picture: name", print/page.ts standIn) — it was dropped without a word (bug scan
+      // 2026-12-07, 29). A formula past it falls back to its own words, as before.
+      if (!(el instanceof HTMLImageElement)) return null
+      const src = el.getAttribute('src') ?? ''
+      let file = ''
+      if (!/^data:/i.test(src)) {
+        try {
+          file = decodeURIComponent(src.split(/[?#]/)[0].split('/').pop() ?? '')
+        } catch {
+          file = ''
+        }
+      }
+      return { t: 'text', text: `Picture: ${el.alt.trim() || file || 'picture'}` }
+    }
     const r = el.getBoundingClientRect()
     if (r.width < 1 || r.height < 1) return null
     const n = pics.length
@@ -244,6 +259,11 @@ export function walkPage(): DocxPage {
     return out
   }
 
+  /** A ticked-box item's box as text. The item's own text usually starts with a space
+   *  already ("<box> Passport"): one gap, not two (bug scan 2026-12-07, 29). */
+  const boxText = (box: Element): string =>
+    (box.classList.contains('done') ? '☑' : '☐') + (/^\s/.test(box.nextSibling?.textContent ?? '') ? '' : ' ')
+
   /** The inline content of `el` as runs. `pre` keeps its spaces and lines. */
   const inline = (el: Element, block: Element, base: DocxStyle, runs: DocxRun[], pre: boolean, stop?: (e: Element) => boolean): void => {
     for (const node of Array.from(el.childNodes)) {
@@ -275,7 +295,7 @@ export function walkPage(): DocxPage {
           if (tex) runs.push({ t: 'text', text: tex, ...runStyle(node, block, base) })
         }
       } else if (node.classList.contains('task-box')) {
-        runs.push({ t: 'text', text: node.classList.contains('done') ? '☑ ' : '☐ ', ...runStyle(node, block, base) })
+        runs.push({ t: 'text', text: boxText(node), ...runStyle(node, block, base) })
       } else if (tag === 'svg' || tag === 'audio' || tag === 'video' || tag === 'script' || tag === 'style') {
         continue
       } else inline(node, block, base, runs, pre, stop)
@@ -324,6 +344,9 @@ export function walkPage(): DocxPage {
   const para = (el: Element, kind: DocxKind, ctx: Ctx, into: DocxBlock[], pre = false, stop?: (e: Element) => boolean): void => {
     const runs: DocxRun[] = []
     inline(el, el, styles[kind], runs, pre, stop)
+    // A code block's text ends with its own last line break, which draws nothing on the page;
+    // kept, it was an extra blank grey line under every code block (bug scan 2026-12-07, 19).
+    if (pre && runs[runs.length - 1]?.t === 'br') runs.pop()
     const clean = pre ? runs : trim(runs)
     if (!clean.some((r) => r.t !== 'mark')) {
       pendingMarks.push(...clean.filter((r): r is { t: 'mark'; name: string } => r.t === 'mark').map((r) => r.name))
@@ -365,7 +388,7 @@ export function walkPage(): DocxPage {
             const pic = picFor(n)
             if (pic) runs.push(pic)
           } else if (n.classList.contains('task-box')) {
-            runs.push({ t: 'text', text: n.classList.contains('done') ? '☑ ' : '☐ ', ...runStyle(n, el, styles.p) })
+            runs.push({ t: 'text', text: boxText(n), ...runStyle(n, el, styles.p) })
           } else inline(n, el, styles.p, runs, false)
         }
       }

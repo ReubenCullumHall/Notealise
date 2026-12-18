@@ -1398,8 +1398,10 @@ div.cm-math-editing {
   mask-image: var(--icon-folder);
 }
 /* The "/" menu's rows are all commands; an empty glyph column would just be a
-   gap in front of every label. */
-.cm-completionIcon-keyword {
+   gap in front of every label. Two classes deep: CodeMirror's own
+   `.cm-completionIcon { display: inline-block }` is scoped under its theme class,
+   so one class lost to it and the key emoji drew on every row (fixed 2026-12-16). */
+.cm-tooltip-autocomplete .cm-completionIcon.cm-completionIcon-keyword {
   display: none;
 }
 

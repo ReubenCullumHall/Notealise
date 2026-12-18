@@ -315,7 +315,8 @@ export interface VaultApi {
   updateEntries(paths: string[], partial: EntryMeta): Promise<Workspace>
   /** Record a new sibling order: each path is assigned its index. Notes and
    *  folders share one sequence per parent. */
-  reorderEntries(paths: string[]): Promise<Workspace>
+  /** `sorted`: save it as the Mix-off order (`sortedOrder`) rather than the Mix-on one. */
+  reorderEntries(paths: string[], sorted?: boolean): Promise<Workspace>
   /** Move entries into the recoverable bin (<vault>/.mdnotes/trash/). */
   /** `origins` is vault path → where inside a note that photo/video sat, so a
    *  later Restore can put the note back and not only the file. Only the

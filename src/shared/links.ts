@@ -479,8 +479,23 @@ function better(x: NoteRef, y: NoteRef, here: string): boolean {
 }
 
 /** Opens or closes a ``` / ~~~ block. The info string after the fence is not
- *  our business — only whether the line is a fence at all. */
-const FENCE = /^\s{0,3}(`{3,}|~{3,})/
+ *  our business — only whether the line is a fence at all. Any indent: inside a list
+ *  item a fence sits as deep as the item's text (bug scan 2026-12-07, 18); outside a
+ *  list a fence indented 4+ is indented code, which `eachLinkLine` catches first. */
+const FENCE = /^\s*(`{3,}|~{3,})/
+/** A list item's own line (`- `, `* `, `+ `, `1.` / `1)`), or a lone marker. */
+const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/
+
+/** How far a line is indented, a tab reaching the next stop of 4, as Markdown counts it. */
+function indentOf(line: string): number {
+  let w = 0
+  for (const ch of line) {
+    if (ch === ' ') w++
+    else if (ch === '\t') w += 4 - (w % 4)
+    else break
+  }
+  return w
+}
 
 /**
  * Walk a document line by line, skipping fenced code blocks, and hand each line's
@@ -497,6 +512,13 @@ export function eachLinkLine(
   const lines = text.split('\n')
   let offset = 0
   let fence: string | null = null
+  // Indented code (4+ spaces after a blank line, outside a list) is code too, as the
+  // editor reads it: a rename rewrote `[[Waves]]` written there, and the backlinks
+  // counted it (bug scan 2026-12-07, 18). Inside a list the same indent is the item's
+  // own text — a nested bullet, a second paragraph — and its links are real links.
+  let inList = false
+  let afterBlank = true
+  let indented = false
   for (let n = 0; n < lines.length; n++) {
     const line = lines[n]
     const m = FENCE.exec(line)
@@ -506,7 +528,26 @@ export function eachLinkLine(
       offset += line.length + 1
       continue
     }
-    if (m) {
+    if (!line.trim()) {
+      afterBlank = true
+      offset += line.length + 1
+      continue
+    }
+    const indent = indentOf(line)
+    if (indented && indent >= 4) {
+      offset += line.length + 1
+      continue
+    }
+    indented = false
+    if (!inList && afterBlank && indent >= 4) {
+      indented = true
+      offset += line.length + 1
+      continue
+    }
+    if (LIST_ITEM.test(line) && (indent < 4 || inList)) inList = true
+    else if (indent === 0 && (afterBlank || /^(#{1,6}(\s|$)|>)/.test(line))) inList = false
+    afterBlank = false
+    if (m && (indent < 4 || inList)) {
       fence = m[1]
       offset += line.length + 1
       continue

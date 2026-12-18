@@ -28,26 +28,52 @@ function describeCounts(c: VaultZipCounts): string {
   return c.folders ? `${list}, in ${plural(c.folders, 'folder', 'folders')}` : list
 }
 
+// The save outlives the page: leaving Settings → Data mid-save and coming back showed the
+// button ready again with no progress, the result never arrived, and pressing it said
+// "Nothing was saved" while the first copy was still being written (bug scan 2026-12-07,
+// item 21). So the job is held here, outside the page, while it runs.
+interface Job {
+  busy: boolean
+  percent: number
+  result: VaultZipResult | null
+}
+let job: Job = { busy: false, percent: 0, result: null }
+const watchers = new Set<() => void>()
+const setJob = (patch: Partial<Job>): void => {
+  job = { ...job, ...patch }
+  watchers.forEach((w) => w())
+}
+
+async function runJob(): Promise<void> {
+  if (job.busy) return
+  setJob({ busy: true, percent: 0, result: null })
+  const stop = window.api.onVaultZipProgress((p) => setJob({ percent: p.percent }))
+  try {
+    const res = await window.api.saveVaultZip()
+    setJob({ result: res.ok === 'cancelled' ? null : res })
+  } catch (e) {
+    setJob({ result: { ok: 'failed', reason: (e as Error).message } })
+  } finally {
+    stop()
+    setJob({ busy: false })
+  }
+}
+
 export function SaveCopy(): React.JSX.Element {
-  const [busy, setBusy] = useState(false)
-  const [percent, setPercent] = useState(0)
-  const [result, setResult] = useState<VaultZipResult | null>(null)
-
-  useEffect(() => window.api.onVaultZipProgress((p) => setPercent(p.percent)), [])
-
-  const run = useCallback(async () => {
-    setBusy(true)
-    setPercent(0)
-    setResult(null)
-    try {
-      const res = await window.api.saveVaultZip()
-      setResult(res.ok === 'cancelled' ? null : res)
-    } catch (e) {
-      setResult({ ok: 'failed', reason: (e as Error).message })
-    } finally {
-      setBusy(false)
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    const w = (): void => redraw((n) => n + 1)
+    watchers.add(w)
+    return () => {
+      watchers.delete(w)
+      // Leaving after it finished forgets the result, as it always did; a save still
+      // running keeps going, and shows how far it is when the page is opened again.
+      if (!job.busy) job = { ...job, result: null }
     }
   }, [])
+  const { busy, percent, result } = job
+
+  const run = useCallback(() => runJob(), [])
 
   return (
     <>

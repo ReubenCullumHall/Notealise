@@ -133,23 +133,83 @@ export function archivedRoots(ws: Workspace): string[] {
 }
 
 /** Sort one level of siblings. `freeArrange` off puts folders above notes (the
- *  familiar default); on, they share one sequence and can interleave. Order is
- *  stored in a single sequence either way, so toggling never scrambles anything. */
+ *  familiar default); on, they share one sequence and can interleave.
+ *
+ *  Two memories (Reuben, 2026-12-18): `order` is the Mix-on arrangement and
+ *  `sortedOrder` the Mix-off one (folders, then notes). Rearranging with Mix off
+ *  changes only `sortedOrder`, so turning Mix back on brings the mixed order back
+ *  as it was. A level never rearranged with Mix off has no `sortedOrder` and
+ *  sorts by `order` within each kind, as it always did. */
 export function sortSiblings(
   nodes: TreeNode[],
   ws: Workspace,
   freeArrange: boolean
 ): TreeNode[] {
-  const withOrder = nodes.map((n) => ({
-    node: n,
-    order: metaOf(ws, n.path).order ?? Number.MAX_SAFE_INTEGER
-  }))
+  const MAX = Number.MAX_SAFE_INTEGER
+  const withOrder = nodes.map((n) => {
+    const m = metaOf(ws, n.path)
+    return { node: n, order: m.order ?? MAX, sorted: freeArrange ? MAX : (m.sortedOrder ?? MAX) }
+  })
   withOrder.sort((a, b) => {
     if (!freeArrange && a.node.type !== b.node.type) return a.node.type === 'dir' ? -1 : 1
+    if (a.sorted !== b.sorted) return a.sorted - b.sorted
     if (a.order !== b.order) return a.order - b.order
     return a.node.name.localeCompare(b.node.name)
   })
   return withOrder.map((x) => x.node)
+}
+
+/** What to save after one level changed (a drop, a new note, a copy, Put back), keeping
+ *  both memories right (`sortSiblings`). `next` is the whole level, top to bottom, as it
+ *  should now SHOW in the mode it is in; `arrived` are the entries new to this level.
+ *
+ *  - The mode you are in saves `next`.
+ *  - The other mode keeps its own arrangement; only the arrivals are fitted into it,
+ *    each just after the nearest entry above it in `next` that it can sit after (any
+ *    entry for the Mix-on order; one of its own kind for Mix-off), or at the top
+ *    (of its kind) when there is none. So a note made at the top of the notes with Mix
+ *    off sits just under the folders once Mix is on — it never jumps above them.
+ *  Null for a memory that needn't be written. */
+export function levelOrders(
+  nodes: TreeNode[],
+  ws: Workspace,
+  freeArrange: boolean,
+  next: string[],
+  arrived: string[]
+): { order: string[] | null; sortedOrder: string[] | null } {
+  const isDir = new Map(nodes.map((n) => [n.path, n.type === 'dir']))
+  const fresh = new Set(arrived)
+  const fitInto = (base: string[], sameKind: boolean): string[] => {
+    const out = [...base]
+    for (const p of next) {
+      if (!fresh.has(p)) continue
+      const before = next.slice(0, next.indexOf(p)).reverse()
+      const anchor = before.find((q) => out.includes(q) && (!sameKind || isDir.get(q) === isDir.get(p)))
+      let at: number
+      if (anchor !== undefined) at = out.indexOf(anchor) + 1
+      else if (!sameKind) at = 0
+      else {
+        // top of its own kind in a folders-first list
+        const first = out.findIndex((q) => isDir.get(q) === isDir.get(p))
+        at = first !== -1 ? first : isDir.get(p) ? 0 : out.length
+      }
+      out.splice(at, 0, p)
+    }
+    return out
+  }
+  const others = nodes.filter((n) => !fresh.has(n.path))
+  if (freeArrange) {
+    // Mix off has a memory only once this level was arranged with Mix off.
+    const hasSorted = nodes.some((n) => metaOf(ws, n.path).sortedOrder !== undefined)
+    return {
+      order: next,
+      sortedOrder: hasSorted && arrived.length ? fitInto(sortSiblings(others, ws, false).map((n) => n.path), true) : null
+    }
+  }
+  return {
+    order: arrived.length ? fitInto(sortSiblings(others, ws, true).map((n) => n.path), false) : null,
+    sortedOrder: next
+  }
 }
 
 /** Split one level of siblings into entries recently landed here via a
@@ -208,12 +268,15 @@ export function pinnedRoots(nodes: TreeNode[], ws: Workspace): TreeNode[] {
  *  it does at every level of the notes list. */
 export function sortPinned(nodes: TreeNode[], ws: Workspace, freeArrange: boolean): TreeNode[] {
   const base = sortSiblings(nodes, ws, freeArrange)
-  const rank = (n: TreeNode): number => metaOf(ws, n.path).pinOrder ?? Number.MAX_SAFE_INTEGER
+  const MAX = Number.MAX_SAFE_INTEGER
+  const rank = (n: TreeNode): number => metaOf(ws, n.path).pinOrder ?? MAX
+  // Mix off has its own memory here too (`sortedPinOrder`, like `sortedOrder`).
+  const sorted = (n: TreeNode): number => (freeArrange ? MAX : (metaOf(ws, n.path).sortedPinOrder ?? MAX))
   return base
     .map((node, i) => ({ node, i }))
     .sort((a, b) => {
       if (!freeArrange && a.node.type !== b.node.type) return a.node.type === 'dir' ? -1 : 1
-      return rank(a.node) - rank(b.node) || a.i - b.i
+      return sorted(a.node) - sorted(b.node) || rank(a.node) - rank(b.node) || a.i - b.i
     })
     .map((x) => x.node)
 }
@@ -396,7 +459,7 @@ export function asksToArchive(node: TreeNode, meta: EntryMeta, now: number, sinc
  *  or "Earlier" for one with no archive date (put there by hand). */
 export function monthLabel(archivedAt: number | undefined): string {
   if (!archivedAt) return 'Earlier'
-  return new Date(archivedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  return new Date(archivedAt).toLocaleDateString(userLocale, { month: 'long', year: 'numeric' })
 }
 
 /** The latest import day stamped on any folder above this path (0 for none). */

@@ -81,23 +81,36 @@ export const workspaceKeyOf: KeyOf = (names) => {
  *  for the notes they had moved, and two notes ended in the same place — an order nobody made (bug
  *  scan 2026-12-11, item 19). Now the later arrangement wins whole. */
 export function stampWholeFolders(mine: Leaves, known: Leaves, before: Workspace, after: Workspace, t: number, d: string): void {
+  // Both memories of a folder's order (Mix on: `order`, Mix off: `sortedOrder`), each whole.
+  for (const field of ['order', 'sortedOrder'] as const) stampWholeFolder(mine, known, before, after, t, d, field)
+}
+function stampWholeFolder(
+  mine: Leaves,
+  known: Leaves,
+  before: Workspace,
+  after: Workspace,
+  t: number,
+  d: string,
+  field: 'order' | 'sortedOrder'
+): void {
   const dirOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '')
   const moved = new Set<string>()
   for (const [p, m] of Object.entries(after.entries)) {
-    if (m.order !== undefined && m.order !== before.entries[p]?.order) moved.add(dirOf(p))
+    if (m[field] !== undefined && m[field] !== before.entries[p]?.[field]) moved.add(dirOf(p))
   }
   if (!moved.size) return
   let when = t
   for (const [p, m] of Object.entries(after.entries)) {
-    if (m.order === undefined || !moved.has(dirOf(p))) continue
-    const prev = known.get(orderLeaf(p))
+    if (m[field] === undefined || !moved.has(dirOf(p))) continue
+    const prev = known.get(orderLeaf(p, field))
     if (prev && prev.t >= when) when = prev.t + 1 // after every change it replaces, as stampChanges does
   }
   for (const [p, m] of Object.entries(after.entries)) {
-    if (m.order !== undefined && moved.has(dirOf(p))) mine.set(orderLeaf(p), { t: when, d, v: m.order })
+    if (m[field] !== undefined && moved.has(dirOf(p))) mine.set(orderLeaf(p, field), { t: when, d, v: m[field] })
   }
 }
-const orderLeaf = (p: string): string => JSON.stringify(['k:entries', `k:${p}`, 'k:order'])
+const orderLeaf = (p: string, field: 'order' | 'sortedOrder' = 'order'): string =>
+  JSON.stringify(['k:entries', `k:${p}`, `k:${field}`])
 
 /** The same naming, in the form mergeThreeWay asks for. */
 const threeWayKeyOf = (at: string[], item: unknown): string | undefined => workspaceKeyOf(at)?.(item)
@@ -349,12 +362,14 @@ async function updateEntriesNow(paths: string[], partial: EntryMeta): Promise<Wo
 }
 
 /** Record a sibling order by assigning each path its index. Notes and folders
- *  share one sequence per parent, which is what lets them interleave. */
-async function reorderEntriesNow(paths: string[]): Promise<Workspace> {
+ *  share one sequence per parent, which is what lets them interleave. `sorted`: the
+ *  Mix-off memory (`sortedOrder`) instead of the Mix-on one (Reuben, 2026-12-18). */
+async function reorderEntriesNow(paths: string[], sorted = false): Promise<Workspace> {
   const ws = await ensureLoaded()
   const entries = { ...ws.entries }
+  const field = sorted ? 'sortedOrder' : 'order'
   paths.forEach((p, i) => {
-    if (p) entries[p] = { ...entries[p], order: i }
+    if (p) entries[p] = { ...entries[p], [field]: i }
   })
   return commit(normalizeWorkspace({ ...ws, entries }))
 }
@@ -693,7 +708,8 @@ export async function resetWorkspaceForVaultSwitch(): Promise<void> {
 
 export const updateEntries = (paths: string[], partial: EntryMeta): Promise<Workspace> =>
   inTurn(() => updateEntriesNow(paths, partial))
-export const reorderEntries = (paths: string[]): Promise<Workspace> => inTurn(() => reorderEntriesNow(paths))
+export const reorderEntries = (paths: string[], sorted = false): Promise<Workspace> =>
+  inTurn(() => reorderEntriesNow(paths, sorted))
 export const migrateKey = (from: string, to: string): Promise<Workspace> => inTurn(() => migrateKeyNow(from, to))
 export const trashEntries = (paths: string[], origins?: Record<string, MediaOrigin>): Promise<Workspace> =>
   inTurn(() => trashEntriesNow(paths, origins))

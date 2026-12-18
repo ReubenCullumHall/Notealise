@@ -173,9 +173,11 @@ import {
   isArchived,
   siblingColors,
   sortSiblings,
+  levelOrders,
   withNoteSaved
 } from './organise/model'
 import { prepare, searchableText, searchArchive, type ArchiveDoc, type ArchiveHit } from './organise/archiveSearch'
+import { contentSnippet } from './searchSnippet'
 import { motionOn } from './tabs/tabStyles'
 import { ColorPopover, type Anchor } from './color/Picker'
 import { bindColorMemory } from './color/memory'
@@ -402,11 +404,15 @@ export default function App(): React.JSX.Element {
    *  because of exactly that). Keeping the last good value is always better
    *  than storing a broken one: the sidebar goes stale, which is visible and
    *  survivable, instead of the app disappearing. */
+  /** Bumped on every workspace the window takes in, so a re-read that was out while a save of
+   *  ours came back can tell it is older and drop itself (`refreshWorkspace`). */
+  const wsTaken = useRef(0)
   const setWorkspace = (next: Workspace): void => {
     if (!isWorkspace(next)) {
       console.error('refusing a malformed workspace from main', next)
       return
     }
+    wsTaken.current++
     setWorkspaceRaw(next)
   }
   // Is the tab island unfolded? Session state, not settings: the island folds
@@ -778,6 +784,14 @@ export default function App(): React.JSX.Element {
   }, [])
   const loadWorkspace = useCallback(async (): Promise<void> => {
     setWorkspace(await window.api.getWorkspace())
+  }, [])
+  /** Pick up what the other computer arranged (bug scan 2026-12-07, item 22) — unless one of
+   *  our own changes came back while this was being read: main doesn't hold a read for a save
+   *  in progress, so this answer could be the order from BEFORE your drag. */
+  const refreshWorkspace = useCallback(async (): Promise<void> => {
+    const seen = wsTaken.current
+    const ws = await window.api.getWorkspace()
+    if (wsTaken.current === seen) setWorkspace(ws)
   }, [])
 
   // Appearance: load the active vault's settings (or cached defaults) and apply
@@ -1442,6 +1456,9 @@ export default function App(): React.JSX.Element {
    *  `queuedTarget` is where the last request is heading until it arrives: what the next
    *  swipe works out its step from. */
   const switchChain = useRef<Promise<void>>(Promise.resolve())
+  /** placeNew's turn: two quick New notes each re-ordered the level from the order as it was
+   *  BEFORE the other's, and the first one landed at the bottom (bug scan 2026-12-07, item 27). */
+  const placeChain = useRef<Promise<void>>(Promise.resolve())
   const queuedTarget = useRef<string | null>(null)
   const switchSpace = useCallback(
     (folder: string): Promise<void> => {
@@ -3055,6 +3072,11 @@ export default function App(): React.JSX.Element {
       void rescanLinks(paths.filter((p) => p.toLowerCase().endsWith('.md')))
       const t = await loadTree()
       await syncSpaces(t, settingsRef.current)
+      // The order, pins and colours the other computer saved come with its notes: a note made
+      // there sat at the bottom here until the next pin, drag or bin (bug scan 2026-12-07, item
+      // 22). Its order file can land a moment after the note, so a second look follows.
+      void refreshWorkspace().catch(() => {})
+      setTimeout(() => void refreshWorkspace().catch(() => {}), 3000)
       const onDisk = new Set(flattenNotes(t).map((n) => n.path))
       const docsOnDisk = new Set(flattenDocs(t).map((n) => n.path))
       // A note with unsaved typing whose FOLDER was renamed or moved outside the
@@ -3079,6 +3101,8 @@ export default function App(): React.JSX.Element {
       for (const [folder, stashed] of spaceTabs.current) {
         let next = stashed
         for (const tab of stashed.tabs) {
+          // The blank "Select a note" column has no file to have gone (bug scan 2026-12-07, item 24).
+          if (tab === BLANK) continue
           // A chart's tab stands or falls with its note.
           const q = chartTabNote(tab)
           if (!onDisk.has(q) && !docsOnDisk.has(q) && !dirtyRef.current.has(q)) next = closeTab(next, tab)
@@ -3120,7 +3144,14 @@ export default function App(): React.JSX.Element {
       }
       for (const p of paths) chartNoteChanged(p, docsRef.current.get(p))
     })
-  }, [loadTree, syncSpaces, applyLayout, rescanLinks, remapOpen, flush])
+  }, [loadTree, refreshWorkspace, syncSpaces, applyLayout, rescanLinks, remapOpen, flush])
+
+  // Back to this window: whatever the other computer arranged meanwhile shows (item 22, as above).
+  useEffect(() => {
+    const back = (): void => void refreshWorkspace().catch(() => {}) // no folder open yet
+    window.addEventListener('focus', back)
+    return () => window.removeEventListener('focus', back)
+  }, [refreshWorkspace])
 
   // A change that couldn't go into its file went into a note: show that note in the
   // sidebar, say where it is, and let the tab show what the file holds now.
@@ -3698,7 +3729,9 @@ export default function App(): React.JSX.Element {
         else if (moved.has(anchor)) at = ordered.slice(0, ordered.indexOf(anchor)).filter((p) => !moved.has(p)).length
       }
       const next = [...rest.slice(0, at), ...landed.filter((p) => ordered.includes(p)), ...rest.slice(at)]
-      let nextWs = await window.api.reorderEntries(next)
+      // New to this folder (dragged in from another): fitted into the other mode's memory too.
+      const cameIn = shifted.filter((s) => parentOf(s.from) !== toDir).map((s) => s.to)
+      let nextWs = await saveLevel(siblings, ws, mixed, next, cameIn)
 
       if (arrived.length) {
         nextWs = await window.api.updateEntries(arrived, { movedAt: Date.now() })
@@ -3767,6 +3800,7 @@ export default function App(): React.JSX.Element {
         const was = wsBefore.entries[from]
         ws = await window.api.updateEntry(actual, {
           order: was?.order,
+          sortedOrder: was?.sortedOrder, // its Mix-off place too (Reuben, 2026-12-18)
           pinned: was?.pinned,
           movedAt: was?.movedAt,
           archivedFrom: was?.archivedFrom,
@@ -3818,7 +3852,7 @@ export default function App(): React.JSX.Element {
           if (i >= 0) at = after ? i + 1 : i
         }
         for (const p of made) markCreated(p)
-        setWorkspace(await window.api.reorderEntries([...rest.slice(0, at), ...made, ...rest.slice(at)]))
+        setWorkspace(await saveLevel(siblings, ws, mixed, [...rest.slice(0, at), ...made, ...rest.slice(at)], made))
         void rescanLinks(made)
       }
       const where = toDir ? nameOf(toDir) : 'your vault'
@@ -3846,7 +3880,7 @@ export default function App(): React.JSX.Element {
           // "Moved" with a stale timestamp if it's later unpinned.
           ...(pinned ? { movedAt: undefined } : {}),
           // Unpinned, it forgets its place in Pinned: pinned again, it joins at the bottom.
-          ...(pinned ? {} : { pinOrder: undefined })
+          ...(pinned ? {} : { pinOrder: undefined, sortedPinOrder: undefined })
         })
       )
     )
@@ -3857,6 +3891,33 @@ export default function App(): React.JSX.Element {
   const pinInOrder = (order: string[]): void =>
     void run(async () => {
       let ws: Workspace | null = null
+      if (!space.freeArrange) {
+        // Mix off: the order is kept as the Mix-off memory, and the mixed one (`pinOrder`)
+        // stays for when Mix is turned back on (Reuben, 2026-12-18). Anything newly pinned
+        // here is fitted into the mixed one just after the pin above it.
+        const mixedNow = order
+          .filter((p) => workspace.entries[p]?.pinned)
+          .sort((a, b) => (workspace.entries[a]?.pinOrder ?? Infinity) - (workspace.entries[b]?.pinOrder ?? Infinity))
+        const mixedNext = [...mixedNow]
+        for (const [i, p] of order.entries()) {
+          if (workspace.entries[p]?.pinned) continue
+          const above = order.slice(0, i).reverse().find((q) => mixedNext.includes(q))
+          mixedNext.splice(above === undefined ? 0 : mixedNext.indexOf(above) + 1, 0, p)
+        }
+        for (const [i, p] of order.entries()) {
+          const meta = workspace.entries[p]
+          const pinOrder = mixedNext.indexOf(p)
+          if (meta?.pinned && meta.sortedPinOrder === i && meta.pinOrder === pinOrder) continue
+          ws = await window.api.updateEntry(p, {
+            pinned: true,
+            sortedPinOrder: i,
+            pinOrder,
+            ...(meta?.pinned ? {} : { movedAt: undefined })
+          })
+        }
+        if (ws) setWorkspace(ws)
+        return
+      }
       for (const [i, p] of order.entries()) {
         const meta = workspace.entries[p]
         if (meta?.pinned && meta.pinOrder === i) continue
@@ -4229,7 +4290,7 @@ export default function App(): React.JSX.Element {
         const rest = sortSiblings(kids, next, mixed)
           .map((n) => n.path)
           .filter((p) => !arrived.has(p))
-        next = await window.api.reorderEntries([...rest, ...landed])
+        next = await saveLevel(kids, next, mixed, [...rest, ...landed], landed)
       }
       setWorkspace(next)
       const dirs = [...new Set(landed.map(parentOf))]
@@ -4566,7 +4627,29 @@ export default function App(): React.JSX.Element {
    *  still sit above notes, so a new note's top is the top of the notes.
    *  Only the explicit New note / New folder actions call this; a note created by
    *  following an unwritten [[link]] is left where it lands. */
-  const placeNew = async (rel: string): Promise<void> => {
+  /** Save one level after it changed, in both memories — the Mix-on order and the Mix-off one
+   *  (organise/model.ts `levelOrders`; Reuben, 2026-12-18). `next` is the whole level as it
+   *  should now show; `arrived` are the entries new to it. */
+  const saveLevel = async (
+    kids: TreeNode[],
+    ws: Workspace,
+    mixed: boolean,
+    next: string[],
+    arrived: string[]
+  ): Promise<Workspace> => {
+    const o = levelOrders(kids, ws, mixed, next, arrived)
+    let out = ws
+    if (o.order) out = await window.api.reorderEntries(o.order)
+    if (o.sortedOrder) out = await window.api.reorderEntries(o.sortedOrder, true)
+    return out
+  }
+
+  const placeNew = (rel: string): Promise<void> => {
+    const turn = placeChain.current.then(() => placeNewNow(rel))
+    placeChain.current = turn.catch(() => undefined)
+    return turn
+  }
+  const placeNewNow = async (rel: string): Promise<void> => {
     const dir = parentOf(rel)
     const fresh = await window.api.listTree()
     const siblings = dir === '' ? fresh : (findNode(fresh, dir)?.children ?? [])
@@ -4579,7 +4662,17 @@ export default function App(): React.JSX.Element {
     const ordered = sortSiblings(siblings, ws, owner.freeArrange)
       .map((n) => n.path)
       .filter((p) => p !== rel)
-    setWorkspace(await window.api.reorderEntries(owner.newAtTop ? [rel, ...ordered] : [...ordered, rel]))
+    // With Mix off the list shows folders, then notes: a new one goes at the top (or the
+    // bottom) of its own kind, and in the Mix-on memory just under the folders, so turning
+    // Mix on never jumps it above them (bug scan 2026-12-07, item 20; Reuben, 2026-12-18).
+    let at = owner.newAtTop ? 0 : ordered.length
+    if (!owner.freeArrange) {
+      const dirs = new Set(siblings.filter((n) => n.type === 'dir').map((n) => n.path))
+      const folders = ordered.filter((p) => dirs.has(p)).length
+      at = dirs.has(rel) ? (owner.newAtTop ? 0 : folders) : owner.newAtTop ? folders : ordered.length
+    }
+    const next = [...ordered.slice(0, at), rel, ...ordered.slice(at)]
+    setWorkspace(await saveLevel(siblings, ws, owner.freeArrange, next, [rel]))
   }
 
   const newNote = (dir: string): Promise<void> =>
@@ -4617,11 +4710,13 @@ export default function App(): React.JSX.Element {
       const siblings = dir === '' ? fresh : (findNode(fresh, dir)?.children ?? [])
       const owner =
         settingsRef.current.spaces.find((s) => s.folder === spaceFolderOf(dir, settingsRef.current.spaces)) ?? space
-      const ordered = sortSiblings(siblings, await window.api.getWorkspace(), owner.freeArrange)
+      const ws = await window.api.getWorkspace()
+      const ordered = sortSiblings(siblings, ws, owner.freeArrange)
         .map((n) => n.path)
         .filter((x) => x !== rel)
       const at = ordered.indexOf(p)
-      if (at !== -1) setWorkspace(await window.api.reorderEntries([...ordered.slice(0, at + 1), rel, ...ordered.slice(at + 1)]))
+      if (at !== -1)
+        setWorkspace(await saveLevel(siblings, ws, owner.freeArrange, [...ordered.slice(0, at + 1), rel, ...ordered.slice(at + 1)], [rel]))
       await loadTree()
       await openNote(rel, true)
     })
@@ -5347,16 +5442,8 @@ export default function App(): React.JSX.Element {
       }
       if (deep) {
         const c = contentCache.current.get(n.path)
-        const idx = c ? c.toLowerCase().indexOf(q) : -1
-        if (idx === -1) continue
-        const from = Math.max(0, idx - 24)
-        const snippet =
-          (from > 0 ? '…' : '') +
-          c!
-            .slice(from, idx + q.length + 44)
-            .replace(/\s+/g, ' ')
-            .trim() +
-          '…'
+        const snippet = c ? contentSnippet(c, q) : null
+        if (snippet === null) continue
         hits.push({ ...n, snippet })
       }
     }

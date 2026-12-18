@@ -759,6 +759,14 @@ describe('the strip when notes are sharing the screen', () => {
     invariants(l)
   })
 
+  it('taking the blank "Select a note" column out leaves no blank tab behind', () => {
+    // bug scan 2026-12-07, item 23: closePane never tidied, so a ghost "Select a note" tab stayed
+    const l = takeOutOfSplit(splitBlank(opened('a.md')), BLANK)
+    expect(l.panes).toEqual(['a.md'])
+    expect(l.tabs).not.toContain(BLANK)
+    invariants(l)
+  })
+
   it('refuses to take the last note out — there would be nothing on screen', () => {
     const l = opened('a.md', 'b.md')
     expect(takeOutOfSplit(l, 'b.md')).toBe(l)

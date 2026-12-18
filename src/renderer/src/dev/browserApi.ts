@@ -378,9 +378,10 @@ const api: VaultApi = {
     save()
     return store.workspace
   },
-  reorderEntries: async (paths) => {
+  reorderEntries: async (paths, sorted) => {
     const entries = { ...store.workspace.entries }
-    paths.forEach((p, i) => (entries[p] = normalizeEntry({ ...entries[p], order: i })))
+    const field = sorted ? 'sortedOrder' : 'order'
+    paths.forEach((p, i) => (entries[p] = normalizeEntry({ ...entries[p], [field]: i })))
     store.workspace = { ...store.workspace, entries }
     save()
     return store.workspace

@@ -4,7 +4,7 @@ import { findTranscript, separatedText, unescapeSpoken } from '../../../shared/t
 import { isRaw } from './rawView'
 import { recordingPath, voiceNotesIn } from './audioPass'
 import { linkEnv } from './linkEnv'
-import { jobFor, openExtraFeatures, startTranscribe } from './transcribeUi'
+import { copyAt, jobFor, openExtraFeatures, startTranscribe } from './transcribeUi'
 
 // A voice note's transcript, drawn as part of the voice note (Reuben, 2026-11-05: "it
 // automatically extends the audio block … gives the text underneath (up to 10 lines deep, then a
@@ -70,7 +70,15 @@ class TranscriptWidget extends WidgetType {
       line.append('Transcribed before the clip was edited · ')
       const again = linkButton('Transcribe again')
       const rel = this.rel
-      again.addEventListener('click', () => startTranscribe(view, this.audioSrc, rel, this.name))
+      // The fold sits under its voice note, so the copies above it include its own.
+      const copy = (): number => {
+        try {
+          return Math.max(0, copyAt(view.state, this.audioSrc, view.posAtDOM(root)) - 1)
+        } catch {
+          return 0
+        }
+      }
+      again.addEventListener('click', () => startTranscribe(view, this.audioSrc, rel, this.name, copy()))
       again.disabled = !!jobFor(view.state.field(linkEnv, false)?.path ?? '', this.audioSrc)
       line.appendChild(again)
       root.appendChild(line)

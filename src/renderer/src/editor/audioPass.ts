@@ -4,7 +4,7 @@ import { syntaxTree } from '@codemirror/language'
 import { kindForFilename, relativeTarget, resolveVaultPath } from '../../../shared/attachments'
 import { baseName, dirName } from '../../../shared/links'
 import { findTranscript } from '../../../shared/transcript'
-import { startTranscribe } from './transcribeUi'
+import { copyAt, startTranscribe } from './transcribeUi'
 import type { ConvertedAudio } from '../../../shared/types'
 import {
   VOICE_DEFAULTS,
@@ -418,7 +418,9 @@ function transcriptUnder(state: EditorState, n: VoiceSpan): 'none' | 'current' |
 /** Transcribe this voice note (editor/transcribeUi.ts). */
 function transcribe(view: EditorView, block: VoiceBlock): void {
   const { rel, src, name } = block.props
-  if (rel) startTranscribe(view, src, rel, name)
+  if (!rel) return
+  const at = spanOfBlock(view, block.dom)
+  startTranscribe(view, src, rel, name, at ? copyAt(view.state, src, at.from) : 0)
 }
 
 /** Open the voice note editor for this voice note (clipEdit/ClipEditor.tsx). */

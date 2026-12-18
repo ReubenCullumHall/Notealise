@@ -393,7 +393,7 @@ export function registerIpc(window: BrowserWindow): void {
   ipcMain.handle(CH.updateEntries, (_e, paths: string[], partial: EntryMeta) =>
     updateEntries(paths, partial)
   )
-  ipcMain.handle(CH.reorderEntries, (_e, paths: string[]) => reorderEntries(paths))
+  ipcMain.handle(CH.reorderEntries, (_e, paths: string[], sorted: unknown) => reorderEntries(paths, sorted === true))
   ipcMain.handle(CH.trashEntries, (_e, paths: string[], origins?: Record<string, MediaOrigin>) =>
     trashEntries(paths, origins)
   )

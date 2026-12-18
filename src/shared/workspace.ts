@@ -37,6 +37,12 @@ export interface EntryMeta {
    *  say which pin comes first. Absent → after the ones that have it, in the old
    *  order — so nothing moves until you first drag a pin. */
   pinOrder?: number
+  /** The Mix-off memories (Reuben, 2026-12-18): with "Mix notes and folders freely" off a
+   *  level shows folders, then notes, and rearranging it then is kept HERE, so `order` and
+   *  `pinOrder` — the mixed arrangement — are still there when Mix is turned back on.
+   *  Absent → sorts by `order` / `pinOrder` within each kind (organise/model.ts sortSiblings). */
+  sortedOrder?: number
+  sortedPinOrder?: number
   /** The OLD archive: a flag on an entry that stayed where it was. Since
    *  2026-10-08 archiving MOVES the entry into the archive folder instead (see
    *  `archivedFrom`); a flag still found here is from an older build, and the
@@ -462,6 +468,10 @@ export function normalizeEntry(raw: unknown): EntryMeta {
   if (island !== undefined) meta.island = island
   const pinOrder = num(v.pinOrder)
   if (pinOrder !== undefined) meta.pinOrder = pinOrder
+  const sortedOrder = num(v.sortedOrder)
+  if (sortedOrder !== undefined) meta.sortedOrder = sortedOrder
+  const sortedPinOrder = num(v.sortedPinOrder)
+  if (sortedPinOrder !== undefined) meta.sortedPinOrder = sortedPinOrder
   const archived = bool(v.archived)
   if (archived !== undefined) meta.archived = archived
   const archivedAt = num(v.archivedAt)

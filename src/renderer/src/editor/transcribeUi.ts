@@ -41,11 +41,19 @@ export function onJobs(fn: () => void): () => void {
 const changed = (): void => listeners.forEach((fn) => fn())
 
 /** Words waiting for their note to be on screen. */
-const waiting = new Map<string, { src: string; paragraphs: string[]; name: string }[]>()
+const waiting = new Map<string, { src: string; paragraphs: string[]; name: string; copy: number }[]>()
 let watching = false
 
-/** Start transcribing the voice note `src` (resolving to `rel`) in the note `view` shows. */
-export function startTranscribe(view: EditorView, src: string, rel: string, name: string): void {
+/** Which copy of the recording `src` a voice note at `pos` is, counting from the top of the
+ *  note (0 = the first). The same recording can sit in one note twice; its words go under the
+ *  copy that was pressed, not always the first (bug scan 2026-12-07, item 28). */
+export function copyAt(state: EditorView['state'], src: string, pos: number): number {
+  return voiceNotesIn(state, 0, state.doc.length).filter((v) => v.src === src && v.from < pos).length
+}
+
+/** Start transcribing the voice note `src` (resolving to `rel`) in the note `view` shows —
+ *  its `copy`th appearance there (copyAt). */
+export function startTranscribe(view: EditorView, src: string, rel: string, name: string, copy = 0): void {
   const notePath = notePathOf(view)
   if (jobs.has(keyOf(notePath, src))) return
   // The job object itself is what the callbacks hold: its note can be renamed while it runs
@@ -61,7 +69,7 @@ export function startTranscribe(view: EditorView, src: string, rel: string, name
   void run.done.then((r) => {
     for (const [k, j] of jobs) if (j === job) jobs.delete(k)
     changed()
-    finished(view, job.notePath, src, name, r)
+    finished(view, job.notePath, src, name, r, copy)
   })
 }
 
@@ -87,7 +95,7 @@ function failure(r: Exclude<TranscribeOutcome, { ok: true }>, title: string): st
   }
 }
 
-function finished(started: EditorView, notePath: string, src: string, name: string, r: TranscribeOutcome): void {
+function finished(started: EditorView, notePath: string, src: string, name: string, r: TranscribeOutcome, copy: number): void {
   const title = name || 'the voice note'
   const on = viewsShowing(notePath)[0] ?? (started.dom.isConnected ? started : null)
   if (!r.ok) {
@@ -95,7 +103,7 @@ function finished(started: EditorView, notePath: string, src: string, name: stri
     if (msg) notifyUser((on ?? started).state, msg)
     return
   }
-  const item = { src, paragraphs: r.paragraphs, name }
+  const item = { src, paragraphs: r.paragraphs, name, copy }
   if (on && notePathOf(on) === notePath && put(on, item)) return
   // Not on screen: it goes in when the note is next shown.
   const list = waiting.get(notePath) ?? []
@@ -111,11 +119,13 @@ function finished(started: EditorView, notePath: string, src: string, name: stri
   notifyUser(started.state, `${title} is transcribed — the words go in when you open its note.`)
 }
 
-/** The words go under the voice note with this src, as one change (one Cmd+Z takes them back
- *  out). False when the voice note isn't in this note any more. */
-function put(view: EditorView, item: { src: string; paragraphs: string[] }): boolean {
+/** The words go under the voice note with this src — its `copy`th appearance, or the first when
+ *  there are fewer now — as one change (one Cmd+Z takes them back out). False when the voice
+ *  note isn't in this note any more. */
+function put(view: EditorView, item: { src: string; paragraphs: string[]; copy: number }): boolean {
   const state = view.state
-  const voice = voiceNotesIn(state, 0, state.doc.length).find((v) => v.src === item.src)
+  const copies = voiceNotesIn(state, 0, state.doc.length).filter((v) => v.src === item.src)
+  const voice = copies[item.copy] ?? copies[0]
   if (!voice) return false
   const lines = state.doc.toString().split('\n')
   const audioLine = state.doc.lineAt(voice.from).number - 1

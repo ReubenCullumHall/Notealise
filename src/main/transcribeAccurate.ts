@@ -14,7 +14,7 @@
 // - Nothing about the user's recordings is sent: it is a plain GET of a public file.
 
 import { createHash } from 'node:crypto'
-import { promises as fs } from 'node:fs'
+import { promises as fs, rmSync } from 'node:fs'
 import path from 'node:path'
 import { app, type WebContents } from 'electron'
 import { downloadFailure, fetchTriedTwice } from './transcribeBase'
@@ -129,7 +129,15 @@ export async function accurateRemove(busy: boolean): Promise<{ ok: boolean }> {
   return { ok: true }
 }
 
-/** Quitting mid-download: stop it (its .part file is removed on the way out). */
+/** Quitting mid-download: stop it, and remove its .part HERE — the download's own clean-up is
+ *  awaited, and at a quit the app has gone before it runs (bug scan 2026-12-07, item 28, Base's twin). */
 export function stopAccurateDownload(): void {
+  const downloading = active !== null
   accurateCancel()
+  if (!downloading) return
+  try {
+    rmSync(`${accuratePath()}.part`, { force: true })
+  } catch {
+    // held — the next download writes over it
+  }
 }

@@ -667,13 +667,15 @@ export function splitBlank(l: TabLayout): TabLayout {
 export function closePane(l: TabLayout, pane: number): TabLayout {
   if (l.panes.length <= 1 || pane < 0 || pane >= l.panes.length) return l
   const panes = withoutAt(l.panes, pane)
-  return {
+  // tidy: a blank column taken out leaves no "Select a note" tab behind (invariant 3; bug scan
+  // 2026-12-07, item 23)
+  return tidy({
     ...l,
     tabs: keepGroupSlot(l, l.panes[pane], l.panes, l.tabs),
     panes,
     focus: clampFocus(panes, l.focus > pane ? l.focus - 1 : l.focus),
     sizes: sizesRemove(l, pane)
-  }
+  })
 }
 
 /** Move a whole column to another position — dragging a pane's own row rather

@@ -52,6 +52,15 @@ function pidOf(app) {
   const list = $.NSRunningApplication.runningApplicationsWithBundleIdentifier($(app))
   return list.count > 0 ? list.objectAtIndex(0).processIdentifier : 0
 }
+// The window shows THIS file: its title starts with the name and doesn't run on into more
+// of a name — "Notes.docx" and "Notes - Word" do, "Meeting Notes 2.docx" and "Notes 2.docx"
+// don't (bug scan 2026-12-07, 29). WIN_PLACE's NamesFile is the same rule.
+function titleNamesFile(title, stem) {
+  const t = title.toLowerCase()
+  if (!t.startsWith(stem)) return false
+  const next = t.slice(stem.length).trimStart().charAt(0)
+  return !next || !/[\p{L}\p{N}]/u.test(next)
+}
 function findWindow(app, stem) {
   const pid = pidOf(app)
   if (!pid) return null
@@ -61,7 +70,7 @@ function findWindow(app, stem) {
   for (let i = 0; i < windows.count; i++) all.push(windows.objectAtIndex(i))
   const named = all.find((w) => {
     const t = read(w, 'AXTitle')
-    return t && !t.isNil() && ObjC.unwrap(t).toLowerCase().includes(stem)
+    return t && !t.isNil() && titleNamesFile(ObjC.unwrap(t), stem)
   })
   return { named: named || null, only: all.length === 1 ? all[0] : null }
 }
@@ -152,12 +161,19 @@ public static class BesidePlace {
         && name.Equals("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase);
     } finally { CloseHandle(p); }
   }
+  // The title starts with the file's name and doesn't run on into more of a name (MAC_PLACE's
+  // titleNamesFile): "Notes.docx - Word", not "Meeting Notes 2.docx - Word" or "Notes 2.docx".
+  static bool NamesFile(string title, string stem) {
+    if (!title.StartsWith(stem, StringComparison.OrdinalIgnoreCase)) return false;
+    string rest = title.Substring(stem.Length).TrimStart();
+    return rest.Length == 0 || !char.IsLetterOrDigit(rest[0]);
+  }
   public static IntPtr Find(string stem, long ours, string app) {
     IntPtr hit = IntPtr.Zero;
     EnumWindows((h, l) => {
       if (h.ToInt64() == ours || !IsWindowVisible(h)) return true;
       var s = new StringBuilder(512); GetWindowText(h, s, 512);
-      if (s.ToString().IndexOf(stem, StringComparison.OrdinalIgnoreCase) < 0) return true;
+      if (!NamesFile(s.ToString(), stem)) return true;
       if (!IsApp(h, app)) return true;
       hit = h; return false;
     }, IntPtr.Zero);
