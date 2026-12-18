@@ -19,7 +19,9 @@ export interface FontLibrary {
    *  failure inline (see Collection.tsx) rather than by id — there's no card
    *  to attach it to until the import has already succeeded. */
   errors: Record<string, string>
-  download: (id: string) => Promise<void>
+  /** `tries`: more than one for a download that matters more than a browse (a pack's font), a few
+   *  seconds apart — a connection that drops now and then gets there (Windows pass 2026-12-18). */
+  download: (id: string, tries?: number) => Promise<void>
   importCustom: () => Promise<void>
   remove: (id: string) => Promise<void>
   /** Re-read the whole installed list from main — for when something OTHER
@@ -49,13 +51,17 @@ export function useInstalledFonts(): FontLibrary {
   }, [])
 
   const download = useCallback(
-    async (id: string) => {
+    async (id: string, tries = 1) => {
       setDownloading((s) => new Set(s).add(id))
       setErrors((e) => {
         const { [id]: _drop, ...rest } = e
         return rest
       })
-      const res = await window.api.downloadFont(id)
+      let res = await window.api.downloadFont(id)
+      for (let n = 1; !res.ok && n < tries; n++) {
+        await new Promise((r) => setTimeout(r, 2000 * n))
+        res = await window.api.downloadFont(id)
+      }
       setDownloading((s) => {
         const next = new Set(s)
         next.delete(id)

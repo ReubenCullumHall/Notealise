@@ -117,7 +117,7 @@ export function PacksSection({
     // The pack is on straight away; a font that isn't here yet follows once it has downloaded.
     for (const id of packFontsToFetch(p)) {
       if (!fontLibrary.installed.some((f) => f.id === id) && !fontLibrary.downloading.has(id)) {
-        void fontLibrary.download(id)
+        void fontLibrary.download(id, 5) // a few tries: a dropped connection shouldn't leave the pack without its font
       }
     }
   }
@@ -139,7 +139,9 @@ export function PacksSection({
     for (const id of packFontsToFetch(p)) {
       const label = findFont(id)?.family ?? id
       if (fontLibrary.downloading.has(id)) return `Getting ${label}…`
-      if (fontLibrary.errors[id]) return `Couldn’t get ${label} — tick again when you’re online`
+      // Not "tick again": clicking a ticked card unticks it. The app tries again by itself when it
+      // next opens (App.tsx, the pack-font fetch; Windows pass 2026-12-18).
+      if (fontLibrary.errors[id]) return `Couldn’t get ${label} — the app will try again next time it opens`
     }
     return ''
   }

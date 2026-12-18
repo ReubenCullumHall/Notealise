@@ -94,6 +94,8 @@ import {
   type TabLayout
 } from './tabs/model'
 import { applySettings, resolveTheme } from './settings/model'
+import { loadInstalledFont } from './settings/fontLoader'
+import { findPack, packFontsToFetch } from '../../shared/packs'
 import { copyLinkName, indexFingerprint, keepNoteRefs, liveIndex, noteRefs } from './links/model'
 import { forbiddenIn, sanitizeFilename } from '../../shared/filenames'
 import { cleanIpcError } from './ipcError'
@@ -177,7 +179,7 @@ import {
   withNoteSaved
 } from './organise/model'
 import { prepare, searchableText, searchArchive, type ArchiveDoc, type ArchiveHit } from './organise/archiveSearch'
-import { contentSnippet } from './searchSnippet'
+import { contentSnippet, readerText, type ReaderText } from './searchSnippet'
 import { motionOn } from './tabs/tabStyles'
 import { ColorPopover, type Anchor } from './color/Picker'
 import { bindColorMemory } from './color/memory'
@@ -493,6 +495,16 @@ export default function App(): React.JSX.Element {
   const [allSpaces, setAllSpaces] = useState(false)
   const [cacheVersion, setCacheVersion] = useState(0)
   const contentCache = useRef<Map<string, string>>(new Map())
+  /** Each note's text as a reader sees it, for the "Search notes" preview line — worked out once
+   *  per version of the note rather than on every key (searchSnippet.ts; Windows pass 2026-12-18). */
+  const plainCache = useRef<Map<string, { raw: string } & ReaderText>>(new Map())
+  const plainFor = (path: string, raw: string): ReaderText => {
+    const kept = plainCache.current.get(path)
+    if (kept && kept.raw === raw) return kept
+    const fresh = { raw, ...readerText(raw) }
+    plainCache.current.set(path, fresh)
+    return fresh
+  }
   // Every note's outgoing [[links]], as main last read them off disk. The
   // backlink half of the links block is derived from this; the notes that are
   // OPEN are laid over the top from `docsRef`, so what you have just typed shows
@@ -2875,6 +2887,37 @@ export default function App(): React.JSX.Element {
     return () => mql.removeEventListener('change', onChange)
   }, [])
 
+  // A pack's font that isn't on this computer — ticked while offline, or its download dropped —
+  // is fetched when the pack's space opens (at launch, or a switch to it). Before, the pack stayed
+  // on in the fallback font for good, with nothing to say so (Windows pass 2026-12-18). Up to five
+  // tries a few seconds apart (a PC that drops connections to the font site was measured failing
+  // 3 in 5), once per font per launch; a tick in Settings still downloads its font there, as before.
+  const packFontsTried = useRef(new Set<string>())
+  useEffect(() => {
+    const sp = activeSpace(settingsRef.current)
+    const pack = sp.pack ? findPack(sp.pack.id, settingsRef.current.userPacks) : undefined
+    if (!pack) return
+    const todo = packFontsToFetch(pack).filter(
+      (id) => (id === sp.font || id === sp.dyslexiaFont) && !packFontsTried.current.has(id)
+    )
+    if (!todo.length) return
+    for (const id of todo) packFontsTried.current.add(id)
+    void (async () => {
+      const have = new Set((await window.api.listInstalledFonts()).map((f) => f.id))
+      for (const id of todo) {
+        if (have.has(id)) continue
+        for (let tries = 0; tries < 5; tries++) {
+          if (tries) await new Promise((r) => setTimeout(r, 2000 * tries))
+          const res = await window.api.downloadFont(id)
+          if (!res.ok) continue
+          await loadInstalledFont(res.font)
+          applySettings(settingsRef.current)
+          break
+        }
+      }
+    })().catch(() => {})
+  }, [space.folder])
+
   /** Show the space an import just wrote into.
    *
    *  An importer's writes all go through the vault's echo-guard (`markWrite`),
@@ -3888,16 +3931,20 @@ export default function App(): React.JSX.Element {
   /** Pinned dragged into a new order (Reuben, 2026-12-15). `order` is the whole section top
    *  to bottom; each entry gets its place, and anything carried in from the notes list is
    *  pinned there. One write per entry that changed, like the island's `writeIsland`. */
-  const pinInOrder = (order: string[]): void =>
+  const pinInOrder = (order: string[], mixedShown?: string[]): void =>
     void run(async () => {
       let ws: Workspace | null = null
       if (!space.freeArrange) {
         // Mix off: the order is kept as the Mix-off memory, and the mixed one (`pinOrder`)
         // stays for when Mix is turned back on (Reuben, 2026-12-18). Anything newly pinned
-        // here is fitted into the mixed one just after the pin above it.
-        const mixedNow = order
-          .filter((p) => workspace.entries[p]?.pinned)
-          .sort((a, b) => (workspace.entries[a]?.pinOrder ?? Infinity) - (workspace.entries[b]?.pinOrder ?? Infinity))
+        // here is fitted into the mixed one just after the pin above it. The mixed order is the
+        // one Mix on SHOWS (TreeView hands it over): sorting by `pinOrder` alone kept the Mix-off
+        // order for pins never dragged, which have none (Windows pass 2026-12-18).
+        const mixedNow = mixedShown
+          ? mixedShown.filter((p) => workspace.entries[p]?.pinned)
+          : order
+              .filter((p) => workspace.entries[p]?.pinned)
+              .sort((a, b) => (workspace.entries[a]?.pinOrder ?? Infinity) - (workspace.entries[b]?.pinOrder ?? Infinity))
         const mixedNext = [...mixedNow]
         for (const [i, p] of order.entries()) {
           if (workspace.entries[p]?.pinned) continue
@@ -5442,7 +5489,7 @@ export default function App(): React.JSX.Element {
       }
       if (deep) {
         const c = contentCache.current.get(n.path)
-        const snippet = c ? contentSnippet(c, q) : null
+        const snippet = c ? contentSnippet(c, q, (raw) => plainFor(n.path, raw)) : null
         if (snippet === null) continue
         hits.push({ ...n, snippet })
       }

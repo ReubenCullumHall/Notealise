@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contentSnippet } from './searchSnippet'
+import { contentSnippet, readerText, type ReaderText } from './searchSnippet'
 
 // Parked 2026-11-21: a "Search notes" result's preview line was cut from the raw file.
 const NOTE =
@@ -18,5 +18,21 @@ describe('Search notes preview line', () => {
     expect(contentSnippet(NOTE, 'nowhere')).toBeNull()
     // Only in the markup: still a result, and the line shows what matched.
     expect(contentSnippet(NOTE, 'summary')).toContain('summary')
+  })
+  // Windows pass 2026-12-18: working out every matching note's reader text on every key cost ~40 ms a
+  // key on a real 277-note folder (~2 ms before previews). It is asked for only when the note matches,
+  // and what a remembering `plainOf` hands back is what the line is cut from.
+  it('asks for the reader text only for a note that matches, and uses the one it is given', () => {
+    let asked = 0
+    const remembered = (raw: string): ReaderText => (asked++, readerText(raw))
+    expect(contentSnippet(NOTE, 'nowhere', remembered)).toBeNull()
+    expect(asked).toBe(0)
+    expect(contentSnippet(NOTE, 'jumper', remembered)).toBe(contentSnippet(NOTE, 'jumper'))
+    expect(asked).toBe(1)
+    const kept = readerText('Kept words about otters.')
+    // The words it is given are what the line is cut from…
+    expect(contentSnippet('raw otters here', 'otters', () => kept)).toContain('Kept words about otters')
+    // …and when they don't hold the query, the raw line shows, as before.
+    expect(contentSnippet(NOTE, 'jumper', () => kept)).toContain('jumper')
   })
 })

@@ -51,8 +51,8 @@ export interface TreeActions {
   onTogglePin: (paths: string[], pinned: boolean) => void
   /** Pinned only: something was let go at a line between the pinned entries. `order` is
    *  the whole section top to bottom after the drop — anything in it not pinned yet is
-   *  pinned there. */
-  onPinAt?: (order: string[]) => void
+   *  pinned there. `mixed`: the pins in the order "Mix notes and folders freely" ON shows. */
+  onPinAt?: (order: string[], mixed?: string[]) => void
   /** Files dragged in from outside the app (Finder, Explorer) and let go on the list: copied
    *  into `toDir`, at the line (`anchor`/`after`, as `onMove`). Left out where a list takes no
    *  files. */
@@ -546,7 +546,9 @@ export function TreeView({
     // (Reuben, 2026-11-19). Into a pinned folder it stays in Pinned anyway.
     const unpin = mode === 'tree'
     if (mode === 'pinned' && onPinAt && h.kind === 'sibling' && nodes.some((n) => n.path === h.path)) {
-      onPinAt(pinnedAfterDrop(restTop.map((n) => n.path), carry, h.path, h.after))
+      // `mixed`: the pins as "Mix notes and folders freely" ON shows them — what a drop with Mix off
+      // must leave as it was (pins never dragged have no `pinOrder` to tell it; Windows pass 2026-12-18).
+      onPinAt(pinnedAfterDrop(restTop.map((n) => n.path), carry, h.path, h.after), sortPinned(nodes, workspace, true).map((n) => n.path))
       return
     }
     if (h.kind === 'into') onMove(carry, h.path, null, false, unpin)
