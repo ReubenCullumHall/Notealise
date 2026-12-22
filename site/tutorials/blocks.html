@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,31 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Maths, tables and toggles — Notealise" />
   <meta name="twitter:description" content="Formulas, tables and toggle lists in Notealise: how to make each one and change it." />
-  <link rel="stylesheet" href="../nav.css" />
-  <link rel="stylesheet" href="tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="../hover.css" />
-<link rel="stylesheet" href="../edges.css" />
-<link rel="stylesheet" href="../align.css" />
-<link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="../landing.css?v=20261222a" />
+  <link rel="stylesheet" href="../base.css?v=20261222a" />
+  <link rel="stylesheet" href="../home.css?v=20261222a" />
+  <link rel="stylesheet" href="../hover.css?v=20261222a" />
+  <link rel="stylesheet" href="../edges.css?v=20261222a" />
+  <link rel="stylesheet" href="../align.css?v=20261222a" />
+  <link rel="stylesheet" href="../highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="../pages.css?v=20261222a" />
+  <link rel="stylesheet" href="tutorial.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222a" />
+  <link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner guide-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="../index.html">
       <img src="../favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="../tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="../students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="../second-brain.html">Second brain</a>
+      <a href="../tutorials.html" class="is-active" aria-current="true">Tutorials</a>
       <a href="../updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,7 +58,8 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="story">
+<div class="page-main guide">
     <a class="tut-back" href="../tutorials.html">&larr; All tutorials</a>
     <h1><span class="hl">Maths</span>, tables and toggles</h1>
     <p class="page-lede">Formulas, tables and toggle lists each start from the <code>/</code> menu.</p>
@@ -60,7 +67,7 @@
     <h2>Formulas</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Inside a sentence</h3>
+        <h3 id="c1">Inside a sentence</h3>
         <div class="tut-card-row">
           <code>/inline</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -70,7 +77,7 @@
         <p>Press <code>Enter</code>, then type the formula in the box that opens under the line &mdash; <code>x^2</code>, say. It draws as you type. Press <code>Enter</code> again when you are done.</p>
       </article>
       <article class="tut-card">
-        <h3>On its own line</h3>
+        <h3 id="c2">On its own line</h3>
         <div class="tut-card-row">
           <code>Ctrl/Cmd + Shift + L</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -83,7 +90,7 @@
     <h2>Tables</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>A table</h3>
+        <h3 id="c3">A table</h3>
         <div class="tut-card-row">
           <code>/table</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -93,7 +100,7 @@
         <p>Click a cell and type. <code>Enter</code> keeps what you typed, <code>Tab</code> moves to the next cell, and <code>Shift + Enter</code> starts a new line inside a cell.</p>
       </article>
       <article class="tut-card">
-        <h3>More rows and columns</h3>
+        <h3 id="c4">More rows and columns</h3>
         <div class="tut-card-row">
           <code>+</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -103,7 +110,7 @@
         <p>Point at the right edge or the bottom edge of the table and a + bar shows. Click it for one more, or drag it for several.</p>
       </article>
       <article class="tut-card">
-        <h3>Move, remove or resize a column</h3>
+        <h3 id="c5">Move, remove or resize a column</h3>
         <div class="tut-card-row">
           <code>Six dots above a column</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -116,7 +123,7 @@
     <h2>Toggle lists</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>A toggle</h3>
+        <h3 id="c6">A toggle</h3>
         <div class="tut-card-row">
           <code>&gt; then a space</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -126,7 +133,7 @@
         <p>Type the title, press <code>Enter</code>, and write what goes inside. <code>/toggle</code> does the same.</p>
       </article>
       <article class="tut-card">
-        <h3>Open and shut</h3>
+        <h3 id="c7">Open and shut</h3>
         <div class="tut-card-row">
           <code>Ctrl/Cmd + Enter</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -143,19 +150,24 @@
       <li><code>Backspace</code> in an empty table row removes the row.</li>
       <li><code>Backspace</code> at the start of a toggle title turns it back into ordinary lines.</li>
     </ul>
+  </div>
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="../index.html">Home</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js"></script>
-<script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+  <script src="../nav.js?v=20261222a"></script>
+  <script src="../landing.js?v=20261222a"></script>
+  <script src="../home.js?v=20261222a"></script>
+  <script src="../hover.js?v=20261222a"></script>
+  <script src="../pages.js?v=20261222a"></script>
+  <script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

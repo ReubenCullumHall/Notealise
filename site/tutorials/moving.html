@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,31 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Moving things around — Notealise" />
   <meta name="twitter:description" content="Dragging lines, notes and files to where they belong in Notealise." />
-  <link rel="stylesheet" href="../nav.css" />
-  <link rel="stylesheet" href="tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="../hover.css" />
-<link rel="stylesheet" href="../edges.css" />
-<link rel="stylesheet" href="../align.css" />
-<link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="../landing.css?v=20261222a" />
+  <link rel="stylesheet" href="../base.css?v=20261222a" />
+  <link rel="stylesheet" href="../home.css?v=20261222a" />
+  <link rel="stylesheet" href="../hover.css?v=20261222a" />
+  <link rel="stylesheet" href="../edges.css?v=20261222a" />
+  <link rel="stylesheet" href="../align.css?v=20261222a" />
+  <link rel="stylesheet" href="../highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="../pages.css?v=20261222a" />
+  <link rel="stylesheet" href="tutorial.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222a" />
+  <link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner guide-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="../index.html">
       <img src="../favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="../tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="../students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="../second-brain.html">Second brain</a>
+      <a href="../tutorials.html" class="is-active" aria-current="true">Tutorials</a>
       <a href="../updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,7 +58,8 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="story">
+<div class="page-main guide">
     <a class="tut-back" href="../tutorials.html">&larr; All tutorials</a>
     <h1><span class="hl">Moving</span> things around</h1>
     <p class="page-lede">Anything with six dots beside it can be picked up. A line or a highlight shows where it will land, and it lands exactly there.</p>
@@ -60,7 +67,7 @@
     <h2>In a note</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Move a line or block</h3>
+        <h3 id="c1">Move a line or block</h3>
         <div class="tut-card-row">
           <code>Drag the six dots</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -70,7 +77,7 @@
         <p>Point at a line and its six dots show on the left. Drag them and a greyed copy opens up where it will land. Pictures, voice notes, tables and formulas move the same way.</p>
       </article>
       <article class="tut-card">
-        <h3>Several at once</h3>
+        <h3 id="c2">Several at once</h3>
         <div class="tut-card-row">
           <code>Ctrl/Cmd + click the six dots</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -80,7 +87,7 @@
         <p>Each one you click joins the pick (<code>Shift</code> + click picks a run). Then drag, copy, cut or delete them together.</p>
       </article>
       <article class="tut-card">
-        <h3>Into another note</h3>
+        <h3 id="c3">Into another note</h3>
         <div class="tut-card-row">
           <code>Drop the six dots on a note in the sidebar</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -90,7 +97,7 @@
         <p>The block goes to the end of that note, and Undo brings it back.</p>
       </article>
       <article class="tut-card">
-        <h3>A link instead of a move</h3>
+        <h3 id="c4">A link instead of a move</h3>
         <div class="tut-card-row">
           <code>Alt + drag a note into a note</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -103,7 +110,7 @@
     <h2>In the sidebar</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Into a folder</h3>
+        <h3 id="c5">Into a folder</h3>
         <div class="tut-card-row">
           <code>Hold a note over a closed folder</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -113,7 +120,7 @@
         <p>It opens, so you can drop the note deeper inside.</p>
       </article>
       <article class="tut-card">
-        <h3>Change your mind</h3>
+        <h3 id="c6">Change your mind</h3>
         <div class="tut-card-row">
           <code>Undo</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -123,7 +130,7 @@
         <p>Moving notes into another folder says where they went. Undo puts them back where they were.</p>
       </article>
       <article class="tut-card">
-        <h3>Pin it</h3>
+        <h3 id="c7">Pin it</h3>
         <div class="tut-card-row">
           <code>Drop a note on Pinned</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -139,19 +146,24 @@
       <li>Drop a picture, recording or file into a note and it goes on a new line under the block you let go on.</li>
       <li>Hold a file over a tab and that note comes to the front.</li>
     </ul>
+  </div>
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="../index.html">Home</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js"></script>
-<script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+  <script src="../nav.js?v=20261222a"></script>
+  <script src="../landing.js?v=20261222a"></script>
+  <script src="../home.js?v=20261222a"></script>
+  <script src="../hover.js?v=20261222a"></script>
+  <script src="../pages.js?v=20261222a"></script>
+  <script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

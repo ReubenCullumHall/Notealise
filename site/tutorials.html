@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,29 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Tutorials — Notealise" />
   <meta name="twitter:description" content="Short guides to the editor, voice notes, linking and organising your notes." />
-  <link rel="stylesheet" href="nav.css" />
-  <link rel="stylesheet" href="tutorials/tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="hover.css" />
-<link rel="stylesheet" href="edges.css" />
-<link rel="stylesheet" href="align.css" />
-<link rel="stylesheet" href="highlights.css" />
-<link rel="stylesheet" href="motion.css?v=20261122b" />
+  <link rel="stylesheet" href="nav.css?v=20261222a" />
+  <link rel="stylesheet" href="landing.css?v=20261222a" />
+  <link rel="stylesheet" href="base.css?v=20261222a" />
+  <link rel="stylesheet" href="home.css?v=20261222a" />
+  <link rel="stylesheet" href="hover.css?v=20261222a" />
+  <link rel="stylesheet" href="edges.css?v=20261222a" />
+  <link rel="stylesheet" href="align.css?v=20261222a" />
+  <link rel="stylesheet" href="highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="pages.css?v=20261222a" />
+  <link rel="stylesheet" href="motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner tutorials-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="index.html">
       <img src="favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="tutorials.html">Tutorials</a>
       <a href="students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="second-brain.html">Second brain</a>
+      <a href="tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,90 +56,91 @@
     </div>
   </header>
 
-  <main class="page-main">
-    <p class="page-eyebrow">Tutorials</p>
-    <h1>Learn <span class="hl">Notealise</span></h1>
-    <p class="page-lede">Short guides to the editor, voice notes, linking and organising your notes.</p>
-    <h2 class="tut-area">Writing in a note</h2>
-    <ul class="tut-list">
-      <li>
-        <a class="tut-link" href="tutorials/format.html">
-          <span class="tut-link-title">Format bar and / commands</span>
-          <span class="tut-link-blurb">The bar above a note, its keys, and the / list of commands.</span>
-        </a>
-      </li>
-      <li>
-        <a class="tut-link" href="tutorials/colours.html">
-          <span class="tut-link-title">Colours</span>
-          <span class="tut-link-blurb">Highlights, text colours, colours of your own, and a colour for every heading.</span>
-        </a>
-      </li>
-      <li>
-        <a class="tut-link" href="tutorials/blocks.html">
-          <span class="tut-link-title">Maths, tables and toggles</span>
-          <span class="tut-link-blurb">Formulas, tables and toggle lists, and how to change each one.</span>
-        </a>
-      </li>
-    </ul>
-    <h2 class="tut-area">Voice notes</h2>
-    <ul class="tut-list">
-      <li>
-        <a class="tut-link" href="tutorials/voice.html">
-          <span class="tut-link-title">Voice notes</span>
-          <span class="tut-link-blurb">Recording, listening, and linking to a moment.</span>
-        </a>
-      </li>
-      <li>
-        <a class="tut-link" href="tutorials/voice-editing.html">
-          <span class="tut-link-title">Editing and transcribing</span>
-          <span class="tut-link-blurb">Turn a voice note into text, and trim or tidy the recording.</span>
-        </a>
-      </li>
-    </ul>
-    <h2 class="tut-area">Links between notes</h2>
-    <ul class="tut-list">
-      <li>
-        <a class="tut-link" href="tutorials/linking.html">
-          <span class="tut-link-title">Linking your notes</span>
-          <span class="tut-link-blurb">Every kind of [[link]] and how to make each one.</span>
-        </a>
-      </li>
-    </ul>
-    <h2 class="tut-area">Organising your notes</h2>
-    <ul class="tut-list">
-      <li>
-        <a class="tut-link" href="tutorials/tabs.html">
-          <span class="tut-link-title">Tabs and columns</span>
-          <span class="tut-link-blurb">Several notes open at once, side by side, and changing space.</span>
-        </a>
-      </li>
-      <li>
-        <a class="tut-link" href="tutorials/moving.html">
-          <span class="tut-link-title">Moving things around</span>
-          <span class="tut-link-blurb">Dragging lines, notes and files to where they belong.</span>
-        </a>
-      </li>
-      <li>
-        <a class="tut-link" href="tutorials/archive.html">
-          <span class="tut-link-title">Archive and earlier versions</span>
-          <span class="tut-link-blurb">Putting notes away, getting them back from the archive or the Bin, and seeing what a note used to say.</span>
-        </a>
-      </li>
-    </ul>
-    <a class="page-back" href="index.html">&larr; Back to home</a>
+  <main class="story">
+<div class="pg">
+
+<section class="stop open tu-open"><div><h1 class="open-t">Learn <span class="hl">Notealise</span>.</h1><p class="open-l">Short guides to the editor, voice notes, linking and organising your notes.</p></div>
+  <div class="tu-s"><label for="tuq">What do you want to do?</label><input id="tuq" autocomplete="off" spellcheck="false" placeholder="make a table"><ul class="tu-r" id="tur"></ul></div></section>
+<div class="stop tu-g" id="tug"><a href="tutorials/archive.html">Archive and earlier versions</a><a href="tutorials/blocks.html">Maths, tables and toggles</a><a href="tutorials/colours.html">Colours</a><a href="tutorials/format.html">Format bar and / commands</a><a href="tutorials/linking.html">Linking your notes</a><a href="tutorials/moving.html">Moving things around</a><a href="tutorials/tabs.html">Tabs and columns</a><a href="tutorials/voice-editing.html">Editing and transcribing</a><a href="tutorials/voice.html">Voice notes</a></div>
+</div>
+
+<!-- find:start -->
+<script>window.FIND = [["Archive a note", "tutorials/archive.html#c1", "Archive and earlier versions", "ctrl/cmd + shift + a → archives the note you’re in. or right-click its tab and choose move to archive. undo puts it straight back."],
+["Old notes ask", "tutorials/archive.html#c2", "Archive and earlier versions", "? → a note you haven’t edited in over 3 months shows a ? where its six dots go. click it and choose yes, or never ask me this again."],
+["Go into the archive", "tutorials/archive.html#c3", "Archive and earlier versions", "the archive button → it’s at the bottom of the sidebar, beside the bin. click it to go in — the archive has its own search — and again to come back."],
+["Put back", "tutorials/archive.html#c4", "Archive and earlier versions", "right-click → put back… → right-click a note in the archive and choose where it came from, or any of your spaces."],
+["Get a deleted note back", "tutorials/archive.html#c5", "Archive and earlier versions", "the bin button → deleted notes wait in the bin, at the bottom of the sidebar. point at one and press the curved arrow to put it back where it was. after you empty the bin, settings → data → recovery keeps them for 7 more days."],
+["See what a note used to say", "tutorials/archive.html#c6", "Archive and earlier versions", "right-click → earlier versions… → right-click a note’s tab or its name in the sidebar. pick a time on the left: anything removed since has a put back, and restore whole note takes the whole note back."],
+["How often a copy is kept", "tutorials/archive.html#c7", "Archive and earlier versions", "settings → data → earlier versions → or when you close the app, or every 1, 5 or 15 minutes while you write. a copy is also kept before you delete a sentence or more. copies last 30 days."],
+["Inside a sentence", "tutorials/blocks.html#c1", "Maths, tables and toggles", "/inline → press enter , then type the formula in the box that opens under the line — x^2 , say. it draws as you type. press enter again when you are done."],
+["On its own line", "tutorials/blocks.html#c2", "Maths, tables and toggles", "ctrl/cmd + shift + l → press it on an empty line, or pick latex formula from the / menu. shift + enter adds a line to the formula."],
+["A table", "tutorials/blocks.html#c3", "Maths, tables and toggles", "/table → click a cell and type. enter keeps what you typed, tab moves to the next cell, and shift + enter starts a new line inside a cell."],
+["More rows and columns", "tutorials/blocks.html#c4", "Maths, tables and toggles", "+ → point at the right edge or the bottom edge of the table and a + bar shows. click it for one more, or drag it for several."],
+["Move, remove or resize a column", "tutorials/blocks.html#c5", "Maths, tables and toggles", "six dots above a column → drag the six dots to move the column. click them, then press backspace to remove it. drag the line between two columns to change their width."],
+["A toggle", "tutorials/blocks.html#c6", "Maths, tables and toggles", "> then a space → type the title, press enter , and write what goes inside. /toggle does the same."],
+["Open and shut", "tutorials/blocks.html#c7", "Maths, tables and toggles", "ctrl/cmd + enter → with the cursor on the title — or click the arrow. everything inside hides and comes back, headings, tables and formulas included. enter on an empty line inside steps you out below the toggle."],
+["The bar over a selection", "tutorials/colours.html#c1", "Colours", "select words → press ▉ for a highlight or a for text colour, then pick one of the ten colours. the bar keeps to whichever of the two you used last."],
+["Highlight in one go", "tutorials/colours.html#c2", "Colours", "ctrl/cmd + shift + h → highlights the selected words in amber. for any other colour, use the bar."],
+["Any colour", "tutorials/colours.html#c3", "Colours", "+ → press + at the end of the bar to open a colour square. drag it, slide the strip under it, or type a hex such as #e07b5c , then press apply."],
+["Recent and starred colours", "tutorials/colours.html#c4", "Colours", "★ → under the square, your three most recent colours sit beside up to five starred ones. press the star by the hex box to star a colour, and right-click a starred colour to unstar it. they are the same in every colour picker."],
+["Take it off", "tutorials/colours.html#c5", "Colours", "✕ → select the words and press ✕ in the bar, or remove colour in the a menu on the format bar."],
+["Headings, bold and links", "tutorials/colours.html#c6", "Colours", "look → colour → in settings, under text in your notes , pick a row — headings, bold, italic, underline, strikethrough, note links or web links — then text or highlight, then a colour. it changes how your notes look in notealise; nothing is written into them."],
+["Style words", "tutorials/format.html#c1", "Format bar and / commands", "b i u s → select the words and press a button, or use the keys: ctrl/cmd + b , ctrl/cmd + i , ctrl/cmd + u and ctrl/cmd + shift + x for strikethrough. press again to take the style off."],
+["Your four buttons", "tutorials/format.html#c2", "Format bar and / commands", "click a dashed button → pick a command for it. from then on the button runs that command. change or clear the four in settings → look → shortcuts ."],
+["Open the list", "tutorials/format.html#c3", "Format bar and / commands", "/ → type it at the start of a line or after a space, keep typing to narrow the list, then press enter . most commands also answer to a short word, such as /ul , /todo or /h1 ."],
+["Headings", "tutorials/format.html#c4", "Format bar and / commands", "/h1 → /h1 , /h2 or /h3 — or type # and a space at the start of a line, with ## and ### for the smaller sizes."],
+["Lists", "tutorials/format.html#c5", "Format bar and / commands", "/todo → /bullet , /numbered or /todo — or type - then a space, 1. then a space, or - [ ] then a space at the start of a line."],
+["By name", "tutorials/linking.html#c1", "Linking your notes", "[[waves]] → pick a note from the list. this is the everyday one."],
+["By path", "tutorials/linking.html#c2", "Linking your notes", "[[term 3/waves]] → the list writes this for you when two notes share a name, or the note is in another space. only the name shows."],
+["In your own words", "tutorials/linking.html#c3", "Linking your notes", "[[waves|the waves chapter]] → pick the note, then type | and your words just before the ]] . your words show; the link still opens waves."],
+["Straight to a heading", "tutorials/linking.html#c4", "Linking your notes", "[[waves#interference]] → in the list, press → on a note (or click its arrow), then pick a heading. type [[# for the headings in this note."],
+["Straight to a paragraph", "tutorials/linking.html#c5", "Linking your notes", "[[waves#^k3x9]] → right-click the six dots beside a line, choose copy link to block , then paste it into any note. the link shows the paragraph’s first words."],
+["A folder", "tutorials/linking.html#c6", "Linking your notes", "[[term 3]] → pick a folder from the list. clicking the link opens that folder in the sidebar."],
+["Move a line or block", "tutorials/moving.html#c1", "Moving things around", "drag the six dots → point at a line and its six dots show on the left. drag them and a greyed copy opens up where it will land. pictures, voice notes, tables and formulas move the same way."],
+["Several at once", "tutorials/moving.html#c2", "Moving things around", "ctrl/cmd + click the six dots → each one you click joins the pick ( shift + click picks a run). then drag, copy, cut or delete them together."],
+["Into another note", "tutorials/moving.html#c3", "Moving things around", "drop the six dots on a note in the sidebar → the block goes to the end of that note, and undo brings it back."],
+["A link instead of a move", "tutorials/moving.html#c4", "Moving things around", "alt + drag a note into a note → hold alt ( option on a mac) as you drag a note from the sidebar into a note, and a link to it goes in on its own line."],
+["Into a folder", "tutorials/moving.html#c5", "Moving things around", "hold a note over a closed folder → it opens, so you can drop the note deeper inside."],
+["Change your mind", "tutorials/moving.html#c6", "Moving things around", "undo → moving notes into another folder says where they went. undo puts them back where they were."],
+["Pin it", "tutorials/moving.html#c7", "Moving things around", "drop a note on pinned → once something is pinned, drop a note anywhere on the pinned list to pin it. drag it back into your notes to unpin it."],
+["Another tab", "tutorials/tabs.html#c1", "Tabs and columns", "ctrl/cmd + click a note → click a note in the sidebar with ctrl held ( cmd on a mac) and it opens in a new tab. the strip of tabs shows once there are two."],
+["Go to a note", "tutorials/tabs.html#c2", "Tabs and columns", "ctrl/cmd + p → type part of a note’s name, move with the arrow keys and press enter . ctrl/cmd + enter opens it in a new tab."],
+["Two notes at once", "tutorials/tabs.html#c3", "Tabs and columns", "drop a tab on another tab → drag a tab onto the middle of another and the two open side by side, joined as one tab. up to three fit. ctrl/cmd + \\ opens an empty column beside the note you’re in."],
+["Move a column", "tutorials/tabs.html#c4", "Tabs and columns", "the arrow on its top edge → point at a column’s top bar and an arrow shows on its top edge — click it to swap places with the next column. or drag the column by its top edge."],
+["Take one out", "tutorials/tabs.html#c5", "Tabs and columns", "right-click its name in the joined tab → or choose split them all apart. dragging its name onto an empty part of the tab strip takes it out too."],
+["Change space", "tutorials/tabs.html#c6", "Tabs and columns", "swipe sideways with two fingers → or shift + scroll, ctrl/cmd + alt + shift + ← or → , or click a space button at the bottom of the sidebar."],
+["Turn it into text", "tutorials/voice-editing.html#c1", "Editing and transcribing", "transcribe → press it under the voice note, or right-click the voice note and choose transcribe. the words appear under it in a fold you can open and shut. it all happens on your computer — nothing is sent online — and it finds the language by itself."],
+["More accurate words", "tutorials/voice-editing.html#c2", "Editing and transcribing", "settings → extra features → more accurate transcription downloads a bigger speech model once, for fewer wrong words — especially outside english. remove switches back."],
+["Trim the ends", "tutorials/voice-editing.html#c3", "Editing and transcribing", "the scissors → press the scissors on the voice note, or right-click it and choose edit clip…. drag the dark handle at either end of the waveform inwards."],
+["Take out a stretch", "tutorials/voice-editing.html#c4", "Editing and transcribing", "drag across the waveform → press backspace or delete and the gap closes up. keep only this keeps just the stretch you chose."],
+["Split into sections", "tutorials/voice-editing.html#c5", "Editing and transcribing", "s → cuts the recording in two where the playhead is ( ctrl/cmd + b does the same). each section has six dots to move it and a × to delete it."],
+["Remove silences", "tutorials/voice-editing.html#c6", "Editing and transcribing", "remove silences → every pause longer than a second becomes a short breath, so the words don’t run together."],
+["Save", "tutorials/voice-editing.html#c7", "Editing and transcribing", "save or save as new clip → save swaps the recording for your edit, and the old one goes to the bin. save as new clip keeps the original and puts the edit straight under it. with sections, the second button reads save as separate sections."],
+["Record", "tutorials/voice.html#c1", "Voice notes", "/voice → press enter , then start recording — the microphone only turns on then. stop puts the recording in the note."],
+["Mark a moment", "tutorials/voice.html#c2", "Voice notes", "ctrl/cmd + shift + m → press it while you record, or press mark, at anything you will want to find again. the marks sit under the voice note — click one to play from there."],
+["A recording you already have", "tutorials/voice.html#c3", "Voice notes", "voice note from a file → pick it from the / menu, or drag or paste the recording straight into the note — from voice memos, windows voice recorder, whatsapp and the like."],
+["Volume, tone and speed", "tutorials/voice.html#c4", "Voice notes", "the mixer button → the last button on the voice note. volume goes up to 200% for quiet recordings, tone runs from warmer to brighter, and speed from half to three times as fast without the voice going squeaky. the voice note remembers what you set."],
+["Keep listening in another note", "tutorials/voice.html#c5", "Voice notes", "the cassette button → it sits in the bottom-right corner of any note with a voice note in it. play from there and switch to another tab — the player moves to the sidebar. ↗ takes you back to the voice note."],
+["Link to a moment", "tutorials/voice.html#c6", "Voice notes", "copy link to 0:12 → right-click the waveform where it should start, choose copy link to …, and paste it into any note. clicking the link plays the voice note from there, opening its note first if it is somewhere else."]];</script>
+<!-- find:end -->
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="index.html">Home</a>
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="nav.js"></script>
-<script src="hover.js"></script>
-<script src="motion.js?v=20261122b"></script>
+  <script src="nav.js?v=20261222a"></script>
+  <script src="landing.js?v=20261222a"></script>
+  <script src="home.js?v=20261222a"></script>
+  <script src="hover.js?v=20261222a"></script>
+  <script src="pages.js?v=20261222a"></script>
+  <script src="tutorials.js?v=20261222a"></script>
+  <script src="motion.js?v=20261222a"></script>
 </body>
 </html>

@@ -8,25 +8,34 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
   <!-- The site's shared tokens, fonts and dark blocks (nav.css) load FIRST so
        guide.css below can still override anything it needs. These pages carry
-       no .topbar and no .page class, so nav.css contributes only colours,
-       type and ::selection here — nothing structural. -->
+       no .topbar and no .page class. home.css then sets the site's colours, fonts
+       and dot grid, and read.css the look these pages share with Privacy and Terms. -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-  <link rel="stylesheet" href="../nav.css?v=20260916b" />
-  <link rel="stylesheet" href="guide.css?v=20261002a" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222b" />
+<link rel="stylesheet" href="../home.css?v=20261222b" />
 <link rel="stylesheet" href="../hover.css" />
 <link rel="stylesheet" href="../edges.css" />
 <link rel="stylesheet" href="../align.css" />
 <link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+<link rel="stylesheet" href="../read.css?v=20261222b" />
+<link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body data-os="linux">
+<body class="rd ins" data-os="linux">
   <a href="../" aria-label="Notealise home"><img class="mark" src="../favicon.svg" alt="Notealise" width="34" height="34" /></a>
 
   <main>
+    <div class="ins-top">
+    <div>
     <p class="eyebrow">Linux</p>
-    <h1>Opening Notealise for the first time</h1>
+    <h1>Opening Notealise for the <span class="hl">first time</span></h1>
+    </div>
+    <div class="ins-say">
     <p class="lede">Notealise for Linux is a single file, <strong>Notealise.AppImage</strong>. There is nothing to install: you let the file run as a program, then open it.</p>
     <p class="lede why">Linux asks this of every program downloaded as a single file, not just this one. The full source is <a href="https://github.com/ReubenCullumHall/Notealise" rel="noopener">on GitHub</a>.</p>
+
+    </div>
+    </div>
 
     <p class="status">
       <b class="status-msg">Ready to download Notealise for Linux.</b>
@@ -42,6 +51,7 @@
       <li>
         <h2>Let it run as a program</h2>
         <p>Right-click <strong>Notealise.AppImage</strong> and choose <strong>Properties</strong>. Turn on <strong>Executable as Program</strong>. On some systems it is a tick box on the <strong>Permissions</strong> tab instead, called <em>Allow executing file as program</em> or <em>Is executable</em>.</p>
+        <div class="step-pic">
         <figure class="mock" aria-label="Drawing of the file's Properties, with Executable as Program turned on">
           <div class="mock-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /></svg>
@@ -52,6 +62,7 @@
             <span class="mock-switch" aria-hidden="true"></span>
           </div>
         </figure>
+        </div>
       </li>
 
       <li>
@@ -60,6 +71,7 @@
       </li>
     </ol>
 
+    <div class="ins-end">
     <details class="tshoot">
       <summary>
         <svg class="tshoot-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -75,8 +87,10 @@
         <p>If the Terminal then mentions <strong>FUSE</strong>, your system is missing a small part Notealise needs to open. Install the package called <strong>fuse3</strong> from your software centre (on Ubuntu, type <strong>sudo apt install fuse3</strong>), then try again.</p>
       </div>
     </details>
-
+    <div>
     <a class="back" href="../">&larr; Back to the download page</a>
+    </div>
+    </div>
   </main>
 
   <footer class="footer">
@@ -84,9 +98,9 @@
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js?v=20260916a"></script>
+  <script src="../nav.js?v=20261222a"></script>
   <script src="guide.js?v=20261029a"></script>
 <script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+<script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

@@ -22,19 +22,6 @@ html.mo-scroll { scroll-behavior: auto !important; }
 .st-page .faq details.is-closing[open]:nth-child(odd)  { transform: rotate(-0.4deg); }
 .st-page .faq details.is-closing[open]:nth-child(even) { transform: rotate(0.35deg); }
 
-/* The home page's open question gets a small yellow square before its title.
-   It used to appear all at once and push the title across; it now grows in
-   (and shrinks away on closing), the title sliding over with it. The negative
-   margin cancels the row's 24px gap while the square is still 0 wide. */
-.stop-faq .faq details[open] summary::before {
-  animation: mo-mark-in .4s var(--hv-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
-}
-.stop-faq .faq details.is-closing[open] summary::before {
-  animation: mo-mark-out .34s var(--hv-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
-}
-@keyframes mo-mark-in  { from { width: 0; margin-right: -24px; opacity: 0; } }
-@keyframes mo-mark-out { to   { width: 0; margin-right: -24px; opacity: 0; } }
-
 /* ── 3. The cursor ───────────────────────────────────────────────────────
    A thin-lined arrow, and a pointing hand over anything clickable, drawn by
    motion.js after the line-icon sheet Reuben sent (2026-10-31): ink outline,

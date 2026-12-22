@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,31 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Tabs and columns — Notealise" />
   <meta name="twitter:description" content="Several notes open at once in Notealise, side by side, and changing space." />
-  <link rel="stylesheet" href="../nav.css" />
-  <link rel="stylesheet" href="tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="../hover.css" />
-<link rel="stylesheet" href="../edges.css" />
-<link rel="stylesheet" href="../align.css" />
-<link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="../landing.css?v=20261222a" />
+  <link rel="stylesheet" href="../base.css?v=20261222a" />
+  <link rel="stylesheet" href="../home.css?v=20261222a" />
+  <link rel="stylesheet" href="../hover.css?v=20261222a" />
+  <link rel="stylesheet" href="../edges.css?v=20261222a" />
+  <link rel="stylesheet" href="../align.css?v=20261222a" />
+  <link rel="stylesheet" href="../highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="../pages.css?v=20261222a" />
+  <link rel="stylesheet" href="tutorial.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222a" />
+  <link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner guide-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="../index.html">
       <img src="../favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="../tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="../students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="../second-brain.html">Second brain</a>
+      <a href="../tutorials.html" class="is-active" aria-current="true">Tutorials</a>
       <a href="../updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,7 +58,8 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="story">
+<div class="page-main guide">
     <a class="tut-back" href="../tutorials.html">&larr; All tutorials</a>
     <h1>Tabs and <span class="hl">columns</span></h1>
     <p class="page-lede">A click in the sidebar opens a note in the tab you&rsquo;re on. These keep more than one open.</p>
@@ -60,7 +67,7 @@
     <h2>Tabs</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Another tab</h3>
+        <h3 id="c1">Another tab</h3>
         <div class="tut-card-row">
           <code>Ctrl/Cmd + click a note</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -70,7 +77,7 @@
         <p>Click a note in the sidebar with <code>Ctrl</code> held (<code>Cmd</code> on a Mac) and it opens in a new tab. The strip of tabs shows once there are two.</p>
       </article>
       <article class="tut-card">
-        <h3>Go to a note</h3>
+        <h3 id="c2">Go to a note</h3>
         <div class="tut-card-row">
           <code>Ctrl/Cmd + P</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -83,7 +90,7 @@
     <h2>Side by side</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Two notes at once</h3>
+        <h3 id="c3">Two notes at once</h3>
         <div class="tut-card-row">
           <code>Drop a tab on another tab</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -93,7 +100,7 @@
         <p>Drag a tab onto the middle of another and the two open side by side, joined as one tab. Up to three fit. <code>Ctrl/Cmd + \</code> opens an empty column beside the note you&rsquo;re in.</p>
       </article>
       <article class="tut-card">
-        <h3>Move a column</h3>
+        <h3 id="c4">Move a column</h3>
         <div class="tut-card-row">
           <code>The arrow on its top edge</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -103,7 +110,7 @@
         <p>Point at a column&rsquo;s top bar and an arrow shows on its top edge &mdash; click it to swap places with the next column. Or drag the column by its top edge.</p>
       </article>
       <article class="tut-card">
-        <h3>Take one out</h3>
+        <h3 id="c5">Take one out</h3>
         <div class="tut-card-row">
           <code>Right-click its name in the joined tab</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -116,7 +123,7 @@
     <h2>Spaces</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Change space</h3>
+        <h3 id="c6">Change space</h3>
         <div class="tut-card-row">
           <code>Swipe sideways with two fingers</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -131,19 +138,24 @@
       <li>Drag the line between two columns to change their width.</li>
       <li><code>Ctrl/Cmd + Alt + ←</code> or <code>→</code> moves between tabs.</li>
     </ul>
+  </div>
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="../index.html">Home</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js"></script>
-<script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+  <script src="../nav.js?v=20261222a"></script>
+  <script src="../landing.js?v=20261222a"></script>
+  <script src="../home.js?v=20261222a"></script>
+  <script src="../hover.js?v=20261222a"></script>
+  <script src="../pages.js?v=20261222a"></script>
+  <script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

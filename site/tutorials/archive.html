@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,31 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Archive and earlier versions — Notealise" />
   <meta name="twitter:description" content="Putting notes away in Notealise, getting them back from the archive or the Bin, and seeing what a note used to say." />
-  <link rel="stylesheet" href="../nav.css" />
-  <link rel="stylesheet" href="tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="../hover.css" />
-<link rel="stylesheet" href="../edges.css" />
-<link rel="stylesheet" href="../align.css" />
-<link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="../landing.css?v=20261222a" />
+  <link rel="stylesheet" href="../base.css?v=20261222a" />
+  <link rel="stylesheet" href="../home.css?v=20261222a" />
+  <link rel="stylesheet" href="../hover.css?v=20261222a" />
+  <link rel="stylesheet" href="../edges.css?v=20261222a" />
+  <link rel="stylesheet" href="../align.css?v=20261222a" />
+  <link rel="stylesheet" href="../highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="../pages.css?v=20261222a" />
+  <link rel="stylesheet" href="tutorial.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222a" />
+  <link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner guide-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="../index.html">
       <img src="../favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="../tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="../students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="../second-brain.html">Second brain</a>
+      <a href="../tutorials.html" class="is-active" aria-current="true">Tutorials</a>
       <a href="../updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,7 +58,8 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="story">
+<div class="page-main guide">
     <a class="tut-back" href="../tutorials.html">&larr; All tutorials</a>
     <h1><span class="hl">Archive</span> and earlier versions</h1>
     <p class="page-lede">Nothing you put away is lost: archived notes wait in the archive, deleted ones in the Bin, and every note keeps earlier copies of itself.</p>
@@ -60,7 +67,7 @@
     <h2>The archive</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Archive a note</h3>
+        <h3 id="c1">Archive a note</h3>
         <div class="tut-card-row">
           <code>Ctrl/Cmd + Shift + A</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -70,7 +77,7 @@
         <p>Archives the note you&rsquo;re in. Or right-click its tab and choose Move to archive. Undo puts it straight back.</p>
       </article>
       <article class="tut-card">
-        <h3>Old notes ask</h3>
+        <h3 id="c2">Old notes ask</h3>
         <div class="tut-card-row">
           <code>?</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -80,7 +87,7 @@
         <p>A note you haven&rsquo;t edited in over 3 months shows a <code>?</code> where its six dots go. Click it and choose Yes, or Never ask me this again.</p>
       </article>
       <article class="tut-card">
-        <h3>Go into the archive</h3>
+        <h3 id="c3">Go into the archive</h3>
         <div class="tut-card-row">
           <code>The archive button</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -90,7 +97,7 @@
         <p>It&rsquo;s at the bottom of the sidebar, beside the Bin. Click it to go in &mdash; the archive has its own search &mdash; and again to come back.</p>
       </article>
       <article class="tut-card">
-        <h3>Put back</h3>
+        <h3 id="c4">Put back</h3>
         <div class="tut-card-row">
           <code>Right-click → Put back…</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -103,7 +110,7 @@
     <h2>The Bin</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Get a deleted note back</h3>
+        <h3 id="c5">Get a deleted note back</h3>
         <div class="tut-card-row">
           <code>The Bin button</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -116,7 +123,7 @@
     <h2>Earlier versions</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>See what a note used to say</h3>
+        <h3 id="c6">See what a note used to say</h3>
         <div class="tut-card-row">
           <code>Right-click → Earlier versions…</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -126,7 +133,7 @@
         <p>Right-click a note&rsquo;s tab or its name in the sidebar. Pick a time on the left: anything removed since has a Put back, and Restore whole note takes the whole note back.</p>
       </article>
       <article class="tut-card">
-        <h3>How often a copy is kept</h3>
+        <h3 id="c7">How often a copy is kept</h3>
         <div class="tut-card-row">
           <code>Settings → Data → Earlier versions</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -140,19 +147,24 @@
     <ul>
       <li>Right-click a space and choose Archive this space to put the whole space away.</li>
     </ul>
+  </div>
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="../index.html">Home</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js"></script>
-<script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+  <script src="../nav.js?v=20261222a"></script>
+  <script src="../landing.js?v=20261222a"></script>
+  <script src="../home.js?v=20261222a"></script>
+  <script src="../hover.js?v=20261222a"></script>
+  <script src="../pages.js?v=20261222a"></script>
+  <script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

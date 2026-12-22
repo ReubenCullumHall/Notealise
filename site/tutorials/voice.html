@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,31 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Voice notes — Notealise" />
   <meta name="twitter:description" content="Voice notes in Notealise: recording, listening, and linking to a moment." />
-  <link rel="stylesheet" href="../nav.css" />
-  <link rel="stylesheet" href="tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="../hover.css" />
-<link rel="stylesheet" href="../edges.css" />
-<link rel="stylesheet" href="../align.css" />
-<link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="../landing.css?v=20261222a" />
+  <link rel="stylesheet" href="../base.css?v=20261222a" />
+  <link rel="stylesheet" href="../home.css?v=20261222a" />
+  <link rel="stylesheet" href="../hover.css?v=20261222a" />
+  <link rel="stylesheet" href="../edges.css?v=20261222a" />
+  <link rel="stylesheet" href="../align.css?v=20261222a" />
+  <link rel="stylesheet" href="../highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="../pages.css?v=20261222a" />
+  <link rel="stylesheet" href="tutorial.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222a" />
+  <link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner guide-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="../index.html">
       <img src="../favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="../tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="../students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="../second-brain.html">Second brain</a>
+      <a href="../tutorials.html" class="is-active" aria-current="true">Tutorials</a>
       <a href="../updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,7 +58,8 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="story">
+<div class="page-main guide">
     <a class="tut-back" href="../tutorials.html">&larr; All tutorials</a>
     <h1><span class="hl">Voice</span> notes</h1>
     <p class="page-lede">A voice note is a recording that sits in your note as its own block. It starts from the <code>/</code> menu.</p>
@@ -60,7 +67,7 @@
     <h2>Recording</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Record</h3>
+        <h3 id="c1">Record</h3>
         <div class="tut-card-row">
           <code>/voice</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -70,7 +77,7 @@
         <p>Press <code>Enter</code>, then Start recording &mdash; the microphone only turns on then. Stop puts the recording in the note.</p>
       </article>
       <article class="tut-card">
-        <h3>Mark a moment</h3>
+        <h3 id="c2">Mark a moment</h3>
         <div class="tut-card-row">
           <code>Ctrl/Cmd + Shift + M</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -80,7 +87,7 @@
         <p>Press it while you record, or press Mark, at anything you will want to find again. The marks sit under the voice note &mdash; click one to play from there.</p>
       </article>
       <article class="tut-card">
-        <h3>A recording you already have</h3>
+        <h3 id="c3">A recording you already have</h3>
         <div class="tut-card-row">
           <code>Voice note from a file</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -93,7 +100,7 @@
     <h2>Listening</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Volume, tone and speed</h3>
+        <h3 id="c4">Volume, tone and speed</h3>
         <div class="tut-card-row">
           <code>The mixer button</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -103,7 +110,7 @@
         <p>The last button on the voice note. Volume goes up to 200% for quiet recordings, Tone runs from warmer to brighter, and Speed from half to three times as fast without the voice going squeaky. The voice note remembers what you set.</p>
       </article>
       <article class="tut-card">
-        <h3>Keep listening in another note</h3>
+        <h3 id="c5">Keep listening in another note</h3>
         <div class="tut-card-row">
           <code>The cassette button</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -113,7 +120,7 @@
         <p>It sits in the bottom-right corner of any note with a voice note in it. Play from there and switch to another tab &mdash; the player moves to the sidebar. <code>↗</code> takes you back to the voice note.</p>
       </article>
       <article class="tut-card">
-        <h3>Link to a moment</h3>
+        <h3 id="c6">Link to a moment</h3>
         <div class="tut-card-row">
           <code>Copy link to 0:12</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -130,19 +137,24 @@
       <li>Right-click a voice note and choose Rename voice note&hellip; to give it a name.</li>
       <li>Your keyboard&rsquo;s play/pause key plays and pauses the voice note that&rsquo;s playing.</li>
     </ul>
+  </div>
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="../index.html">Home</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js"></script>
-<script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+  <script src="../nav.js?v=20261222a"></script>
+  <script src="../landing.js?v=20261222a"></script>
+  <script src="../home.js?v=20261222a"></script>
+  <script src="../hover.js?v=20261222a"></script>
+  <script src="../pages.js?v=20261222a"></script>
+  <script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

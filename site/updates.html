@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,26 +15,32 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="What's new in Notealise" />
   <meta name="twitter:description" content="A running list of what each update adds and fixes." />
-  <link rel="stylesheet" href="nav.css" />
-  <link rel="stylesheet" href="updates.css?v=20260928c" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
-  <script>document.documentElement.classList.add("js");try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="hover.css" />
-<link rel="stylesheet" href="edges.css" />
-<link rel="stylesheet" href="align.css" />
-<link rel="stylesheet" href="highlights.css" />
-<link rel="stylesheet" href="motion.css?v=20261122b" />
+  <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+  <script>document.documentElement.classList.add("js")</script>
+  <style>.js .rel-src { display: none; } .rel-src { padding: 0 24px 60px; } .rel-open, .rel-icon { display: none; }</style>
+  <link rel="stylesheet" href="nav.css?v=20261222a" />
+  <link rel="stylesheet" href="landing.css?v=20261222a" />
+  <link rel="stylesheet" href="base.css?v=20261222a" />
+  <link rel="stylesheet" href="home.css?v=20261222a" />
+  <link rel="stylesheet" href="hover.css?v=20261222a" />
+  <link rel="stylesheet" href="edges.css?v=20261222a" />
+  <link rel="stylesheet" href="align.css?v=20261222a" />
+  <link rel="stylesheet" href="highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="pages.css?v=20261222a" />
+  <link rel="stylesheet" href="motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-updates">
+<body class="inner updates-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="index.html">
       <img src="favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="tutorials.html">Tutorials</a>
       <a href="students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
-      <a href="updates.html">What&rsquo;s new</a>
+      <a href="second-brain.html">Second brain</a>
+      <a href="tutorials.html">Tutorials</a>
+      <a href="updates.html" class="is-active" aria-current="page">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
       <a href="https://www.instagram.com/notealise_/" aria-label="Notealise on Instagram" target="_blank" rel="noopener">
@@ -52,16 +58,18 @@
     </div>
   </header>
 
-  <main class="page-main page-main--wide">
-    <p class="page-eyebrow">What&rsquo;s new</p>
-    <h1>Recent <span class="hl">changes</span></h1>
-    <p class="page-lede">A running list of what each update adds and fixes.</p>
+  <main class="story">
+<div class="pg">
 
-    <!-- Every release from 1.4.0 on, newest first, one card each. Built by tools/whats-new.py from
-         CHANGELOG.md's dated sections, word for word — edit the changelog and
-         re-run it, never the cards by hand. updates.js opens a card into the
-         pop-up below. -->
-    <div class="rels">
+<section class="stop open"><div class="up-top"><div><h1 class="open-t"><span id="total">280</span> changes, <span class="hl">one dot each</span>.</h1><p class="open-l">A running list of what each update adds and fixes.</p></div><div class="up-f"><input id="uf" aria-label="Search every change" placeholder="Search every change" autocomplete="off" spellcheck="false"><output id="ufo"></output></div></div>
+  <div class="ch" id="ch" role="group" aria-label="Updates, oldest first"></div><p class="ch-l" id="chl" aria-hidden="true"></p></section>
+
+<section class="stop rd" id="rd"><div class="rd-h"><h2 id="rdt"></h2><p id="rdp"></p><div><button type="button" class="tbtn" id="old">Older</button><button type="button" class="tbtn" id="new">Newer</button></div></div><ol id="rdl"></ol></section>
+</div>
+
+
+<!-- Every release, written by tools/whats-new.py. updates.js draws the page from these cards; without it they show as a plain list. -->
+<div class="rel-src" id="rels">
       <!-- whats-new:start -->
       <article class="rel" data-version="1.8.2">
         <header class="rel-head">
@@ -484,38 +492,25 @@
         <button class="rel-open" type="button" aria-haspopup="dialog">See all 47 changes</button>
       </article>
       <!-- whats-new:end -->
-    </div>
-
-    <a class="page-back" href="index.html">&larr; Back to home</a>
+</div>
   </main>
-
-  <dialog class="rel-dialog" aria-labelledby="relDialogTitle">
-    <div class="rel-sheet">
-      <header class="rel-dialog-head">
-        <div class="rel-dialog-titles">
-          <p class="rel-meta" data-slot="meta"></p>
-          <h2 class="rel-title" id="relDialogTitle" data-slot="title"></h2>
-        </div>
-        <button class="rel-close" type="button" aria-label="Close">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-        </button>
-      </header>
-      <div class="rel-dialog-body" data-slot="body"></div>
-    </div>
-  </dialog>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="index.html">Home</a>
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="nav.js"></script>
-  <script src="updates.js?v=20260928a"></script>
-<script src="hover.js"></script>
-<script src="motion.js?v=20261122b"></script>
+  <script src="nav.js?v=20261222a"></script>
+  <script src="landing.js?v=20261222a"></script>
+  <script src="home.js?v=20261222a"></script>
+  <script src="hover.js?v=20261222a"></script>
+  <script src="pages.js?v=20261222a"></script>
+  <script src="updates.js?v=20261222a"></script>
+  <script src="motion.js?v=20261222a"></script>
 </body>
 </html>

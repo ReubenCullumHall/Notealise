@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,31 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Format bar and / commands — Notealise" />
   <meta name="twitter:description" content="The bar above a note, its keys, and the / list of commands in Notealise." />
-  <link rel="stylesheet" href="../nav.css" />
-  <link rel="stylesheet" href="tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="../hover.css" />
-<link rel="stylesheet" href="../edges.css" />
-<link rel="stylesheet" href="../align.css" />
-<link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="../landing.css?v=20261222a" />
+  <link rel="stylesheet" href="../base.css?v=20261222a" />
+  <link rel="stylesheet" href="../home.css?v=20261222a" />
+  <link rel="stylesheet" href="../hover.css?v=20261222a" />
+  <link rel="stylesheet" href="../edges.css?v=20261222a" />
+  <link rel="stylesheet" href="../align.css?v=20261222a" />
+  <link rel="stylesheet" href="../highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="../pages.css?v=20261222a" />
+  <link rel="stylesheet" href="tutorial.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222a" />
+  <link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner guide-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="../index.html">
       <img src="../favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="../tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="../students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="../second-brain.html">Second brain</a>
+      <a href="../tutorials.html" class="is-active" aria-current="true">Tutorials</a>
       <a href="../updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,7 +58,8 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="story">
+<div class="page-main guide">
     <a class="tut-back" href="../tutorials.html">&larr; All tutorials</a>
     <h1><span class="hl">Format bar</span> and / commands</h1>
     <p class="page-lede">The bar above a note styles the words you have selected. Type <code>/</code> on any line for a list of everything else you can add.</p>
@@ -60,7 +67,7 @@
     <h2>On the bar</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Style words</h3>
+        <h3 id="c1">Style words</h3>
         <div class="tut-card-row">
           <code>B I U S</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -70,7 +77,7 @@
         <p>Select the words and press a button, or use the keys: <code>Ctrl/Cmd + B</code>, <code>Ctrl/Cmd + I</code>, <code>Ctrl/Cmd + U</code> and <code>Ctrl/Cmd + Shift + X</code> for strikethrough. Press again to take the style off.</p>
       </article>
       <article class="tut-card">
-        <h3>Your four buttons</h3>
+        <h3 id="c2">Your four buttons</h3>
         <div class="tut-card-row">
           <code>Click a dashed button</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -83,7 +90,7 @@
     <h2>The / menu</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Open the list</h3>
+        <h3 id="c3">Open the list</h3>
         <div class="tut-card-row">
           <code>/</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -93,7 +100,7 @@
         <p>Type it at the start of a line or after a space, keep typing to narrow the list, then press <code>Enter</code>. Most commands also answer to a short word, such as <code>/ul</code>, <code>/todo</code> or <code>/h1</code>.</p>
       </article>
       <article class="tut-card">
-        <h3>Headings</h3>
+        <h3 id="c4">Headings</h3>
         <div class="tut-card-row">
           <code>/h1</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -103,7 +110,7 @@
         <p><code>/h1</code>, <code>/h2</code> or <code>/h3</code> &mdash; or type <code>#</code> and a space at the start of a line, with <code>##</code> and <code>###</code> for the smaller sizes.</p>
       </article>
       <article class="tut-card">
-        <h3>Lists</h3>
+        <h3 id="c5">Lists</h3>
         <div class="tut-card-row">
           <code>/todo</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -113,19 +120,24 @@
         <p><code>/bullet</code>, <code>/numbered</code> or <code>/todo</code> &mdash; or type <code>-</code> then a space, <code>1.</code> then a space, or <code>- [ ]</code> then a space at the start of a line.</p>
       </article>
     </div>
+  </div>
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="../index.html">Home</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js"></script>
-<script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+  <script src="../nav.js?v=20261222a"></script>
+  <script src="../landing.js?v=20261222a"></script>
+  <script src="../home.js?v=20261222a"></script>
+  <script src="../hover.js?v=20261222a"></script>
+  <script src="../pages.js?v=20261222a"></script>
+  <script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

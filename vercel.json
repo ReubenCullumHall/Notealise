@@ -3,5 +3,17 @@
   "framework": null,
   "installCommand": "echo no install needed",
   "buildCommand": "echo static site, no build",
-  "outputDirectory": "site"
+  "outputDirectory": "site",
+  "redirects": [
+    {
+      "source": "/what-we-offer.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/what-we-offer",
+      "destination": "/",
+      "permanent": true
+    }
+  ]
 }

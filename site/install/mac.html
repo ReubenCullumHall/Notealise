@@ -8,27 +8,36 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
   <!-- The site's shared tokens, fonts and dark blocks (nav.css) load FIRST so
        guide.css below can still override anything it needs. These pages carry
-       no .topbar and no .page class, so nav.css contributes only colours,
-       type and ::selection here — nothing structural. -->
+       no .topbar and no .page class. home.css then sets the site's colours, fonts
+       and dot grid, and read.css the look these pages share with Privacy and Terms. -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-  <link rel="stylesheet" href="../nav.css?v=20260916b" />
-  <link rel="stylesheet" href="guide.css?v=20260916a" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222b" />
   <!-- Arriving from Download for macOS in a browser without cross-page view transitions: fade in (guide.css). -->
   <script>try{if(!("onpagereveal" in window)&&/[?&]dl=/.test(location.search))document.documentElement.classList.add("guide-arrive")}catch(e){}</script>
+<link rel="stylesheet" href="../home.css?v=20261222b" />
 <link rel="stylesheet" href="../hover.css" />
 <link rel="stylesheet" href="../edges.css" />
 <link rel="stylesheet" href="../align.css" />
 <link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+<link rel="stylesheet" href="../read.css?v=20261222b" />
+<link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body data-os="mac">
+<body class="rd ins" data-os="mac">
   <a href="../" aria-label="Notealise home"><img class="mark" src="../favicon.svg" alt="Notealise" width="34" height="34" /></a>
 
   <main>
+    <div class="ins-top">
+    <div>
     <p class="eyebrow">macOS</p>
-    <h1>Opening Notealise for the first time</h1>
+    <h1>Opening Notealise for the <span class="hl">first time</span></h1>
+    </div>
+    <div class="ins-say">
     <p class="lede">macOS adds a few checks for apps that are not from the App Store. Here is how to clear them &mdash; you only do this once.</p>
     <p class="lede why">Notealise is not signed with an Apple certificate &mdash; I have not paid for the developer programme yet. That is the only reason macOS stops it. The full source is <a href="https://github.com/ReubenCullumHall/Notealise" rel="noopener">on GitHub</a>.</p>
+
+    </div>
+    </div>
 
     <p class="status">
       <b class="status-msg">Ready to install Notealise for macOS.</b>
@@ -41,6 +50,7 @@
       <li>
         <h2>Move Notealise into Applications</h2>
         <p>Open the downloaded <strong data-file>Notealise.dmg</strong>. In the window that opens, drag the Notealise icon onto the <strong>Applications</strong> folder. Then open Applications and double-click Notealise.</p>
+        <div class="step-pic">
         <figure class="drag" aria-label="Drawing: drag the Notealise icon onto the Applications folder">
           <span class="drag-item">
             <img src="../favicon.svg" alt="" width="42" height="42" />
@@ -52,11 +62,13 @@
             Applications
           </span>
         </figure>
+        </div>
       </li>
 
       <li>
         <h2>On the first warning, click &ldquo;Done&rdquo;</h2>
         <p>macOS says it <strong>could not verify</strong> Notealise. Click <strong>Done</strong>. Do not click <em>Move to Trash</em>.</p>
+        <div class="step-pic">
         <figure class="mock" aria-label="Drawing of the macOS &ldquo;Not Opened&rdquo; warning">
           <div class="mock-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 15H3z" /><path d="M12 10v4" /><path d="M12 17h.01" /></svg>
@@ -68,11 +80,13 @@
             <span class="mock-btn key">Done</span>
           </div>
         </figure>
+        </div>
       </li>
 
       <li>
         <h2>Allow Notealise in System Settings</h2>
         <p>Open the <strong>Apple menu &rarr; System Settings &rarr; Privacy &amp; Security</strong>. Scroll down to <strong>Security</strong>. You will see a line saying Notealise was blocked. Click <strong>Open Anyway</strong>, then confirm with your password or Touch&nbsp;ID.</p>
+        <div class="step-pic">
         <figure class="mock" aria-label="Drawing of the Privacy &amp; Security settings pane">
           <div class="mock-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
@@ -83,11 +97,13 @@
             <span class="mock-btn key">Open Anyway</span>
           </div>
         </figure>
+        </div>
       </li>
 
       <li>
         <h2>Confirm once more</h2>
         <p>A final dialog asks if you are sure. Click <strong>Open Anyway</strong>. Notealise opens, and from now on it opens like any other app.</p>
+        <div class="step-pic">
         <figure class="mock" aria-label="Drawing of the final confirmation dialog">
           <div class="mock-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 15H3z" /><path d="M12 10v4" /><path d="M12 17h.01" /></svg>
@@ -100,9 +116,11 @@
             <span class="mock-btn key">Open Anyway</span>
           </div>
         </figure>
+        </div>
       </li>
     </ol>
 
+    <div class="ins-end">
     <details class="tshoot">
       <summary>
         <svg class="tshoot-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -119,10 +137,12 @@
         </ol>
       </div>
     </details>
-
+    <div>
     <p class="aside">On <strong>macOS 14 (Sonoma) and earlier</strong> you can skip System Settings: right-click (or Control-click) Notealise in Applications, choose <strong>Open</strong>, then <strong>Open</strong> again on the dialog.</p>
 
     <a class="back" href="../">&larr; Back to the download page</a>
+    </div>
+    </div>
   </main>
 
   <footer class="footer">
@@ -131,9 +151,9 @@
   </footer>
 
   <script src="../mac-chip.js?v=20261029a"></script>
-  <script src="../nav.js?v=20260916a"></script>
+  <script src="../nav.js?v=20261222a"></script>
   <script src="guide.js?v=20261029a"></script>
 <script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+<script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

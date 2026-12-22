@@ -1,130 +1,148 @@
-/* What's new (updates.html). Two things:
+/* What's new: one dot for each change. It reads the cards tools/whats-new.py writes into updates.html,
+   so a release needs nothing here. */
 
-   1. Each release card settles into place as it scrolls into view ("placed
-      down", reference/05-brand-feel.md's motion map).
-   2. Pressing a card opens its whole list in a pop-up the way Settings opens in
-      the app: the page behind fades to a soft blur, and the sheet grows out of
-      the card itself — Settings grows out of its gear, with these same curves
-      (app.css .genie) — its words fading in once it has landed. Closing runs it
-      back into the card. Escape, the cross, or a click on the blurred page close
-      it. Styles: updates.css. */
-(function () {
-  var cards = [].slice.call(document.querySelectorAll('.rel'));
-  if (!cards.length) return;
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        e.target.classList.add('is-in');
-        io.unobserve(e.target);
-      });
-    }, { threshold: 0.12 });
-    cards.forEach(function (c) { io.observe(c); });
-  } else {
-    cards.forEach(function (c) { c.classList.add('is-in'); });
-  }
-
-  var dlg = document.querySelector('.rel-dialog');
-  if (!dlg || typeof dlg.showModal !== 'function' || typeof dlg.animate !== 'function') {
-    document.documentElement.classList.add('rel-flat');
-    return;
-  }
-  var slot = {
-    meta: dlg.querySelector('[data-slot="meta"]'),
-    title: dlg.querySelector('[data-slot="title"]'),
-    body: dlg.querySelector('[data-slot="body"]')
+(function() {
+  var $ = function(i) {
+    return document.getElementById(i);
+  }, R = [].map.call(document.querySelectorAll("#rels .rel"), function(a) {
+    return { v: a.getAttribute("data-version"), d: a.querySelector("time").textContent, i: [].map.call(a.querySelectorAll("li p"), function(p) {
+      return p.innerHTML;
+    }) };
+  }).reverse(), K = ["#cf6a43", "#2c7a5f", "#4a74c9", "#b0578a", "#d99a78", "#5f9e86"], red = NL.red, ch = $("ch"), cur = -1, q = "";
+  var txt = function(h) {
+    var d = document.createElement("div");
+    d.innerHTML = h;
+    return d.textContent;
+  }, X = R.map(function(r) {
+    return r.i.map(txt);
+  }), lead = function(t) {
+    t = t.split(/ — |\. /)[0].replace(/\.$/, "");
+    return t.length > 110 ? t.slice(0, 108).replace(/\s\S*$/, "") + "…" : t;
   };
-  var inner = [dlg.querySelector('.rel-dialog-head'), slot.body];
-  var from = null;
-  var running = [];
-  var safety = 0;
-
-  function stop() {
-    running.forEach(function (a) { a.cancel(); });
-    running = [];
-  }
-
-  // Where the card sits relative to the pop-up, as the transform that puts the
-  // pop-up exactly over it. Measured with nothing animating.
-  function overCard(card) {
-    var c = card.getBoundingClientRect();
-    var d = dlg.getBoundingClientRect();
-    var dx = c.left + c.width / 2 - (d.left + d.width / 2);
-    var dy = c.top + c.height / 2 - (d.top + d.height / 2);
-    return 'translate(' + dx + 'px, ' + dy + 'px) scale(' + c.width / d.width + ', ' + c.height / d.height + ')';
-  }
-
-  function open(card) {
-    if (dlg.open) return;
-    from = card;
-    slot.meta.innerHTML = card.querySelector('.rel-meta').innerHTML;
-    slot.title.innerHTML = card.querySelector('.rel-title').innerHTML;
-    slot.body.textContent = '';
-    slot.body.appendChild(card.querySelector('.rel-list').cloneNode(true));
-    dlg.classList.remove('is-closing');
-    document.documentElement.classList.add('rel-lock');
-    dlg.showModal();
-    slot.body.scrollTop = 0;
-    stop();
-    if (reduce.matches) {
-      running = [dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' })];
-    } else {
-      running = [
-        dlg.animate([{ transform: overCard(card) }, { transform: 'none' }],
-          { duration: 460, easing: 'cubic-bezier(0.22, 1.2, 0.36, 1)' })
-      ].concat(inner.map(function (el) {
-        return el.animate([{ opacity: 0 }, { opacity: 1 }],
-          { duration: 220, delay: 150, easing: 'cubic-bezier(0.33, 1, 0.68, 1)', fill: 'backwards' });
-      }));
-    }
-    card.classList.add('is-lifted');
-  }
-
-  function close() {
-    if (!dlg.open || dlg.classList.contains('is-closing')) return;
-    stop();
-    dlg.classList.add('is-closing');
-    var main;
-    if (reduce.matches || !from) {
-      main = dlg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' });
-      running = [main];
-    } else {
-      main = dlg.animate([{ transform: 'none' }, { transform: overCard(from) }],
-        { duration: 260, easing: 'cubic-bezier(0.5, 0, 0.85, 0.35)', fill: 'forwards' });
-      running = [main].concat(inner.map(function (el) {
-        return el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, fill: 'forwards' });
-      }));
-    }
-    main.onfinish = shut;
-    // Never leave a pop-up over the page if the finish event goes missing.
-    safety = setTimeout(shut, 600);
-  }
-
-  function shut() {
-    clearTimeout(safety);
-    if (dlg.open) dlg.close();
-  }
-
-  // Every way the pop-up ends up closed comes through here.
-  dlg.addEventListener('close', function () {
-    clearTimeout(safety);
-    stop();
-    dlg.classList.remove('is-closing');
-    document.documentElement.classList.remove('rel-lock');
-    if (from) {
-      from.classList.remove('is-lifted');
-      var btn = from.querySelector('.rel-open');
-      if (btn) btn.focus({ preventScroll: true });
-    }
-    from = null;
+  ch.innerHTML = R.map(function(r, i) {
+    return '<button type="button" aria-pressed="false" aria-label="' + r.d + ", " + r.i.length + ' changes" style="--k:' + K[i % 6] + '"><span class="dts">' + r.i.map(function() {
+      return "<i></i>";
+    }).join("") + '</span><span class="lb"><b>' + r.d.replace(/ \d{4}$/, "").replace(/(\d+ \w{3})\w*/, "$1") + "</b>" + r.v + "</span></button>";
+  }).join("");
+  var B = [].slice.call(ch.children), D = B.map(function(b) {
+    return [].slice.call(b.querySelectorAll("i"));
   });
-  dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
-  dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
-  dlg.querySelector('.rel-close').addEventListener('click', close);
-
-  cards.forEach(function (card) {
-    card.querySelector('.rel-open').addEventListener('click', function () { open(card); });
+  function size() {
+    var sm = innerWidth < 992, s = sm ? 13 : Math.max(9, Math.min(16, Math.floor((ch.clientWidth / R.length - 12) / 4) - 3));
+    ch.style.setProperty("--s", s + "px");
+    ch.style.setProperty("--n", 4);
+  }
+  function rows(a) {
+    $("rdl").innerHTML = a.map(function(p) {
+      return '<li style="--k:' + K[p[0] % 6] + '"><div><p>' + R[p[0]].i[p[1]] + "</p>" + (q ? "<small>" + R[p[0]].d + "</small>" : "") + "</div></li>";
+    }).join("");
+  }
+  function pick(n, j) {
+    q = "";
+    $("uf").value = "";
+    $("ufo").textContent = "";
+    ch.classList.remove("q");
+    cur = n;
+    B.forEach(function(b, i) {
+      b.setAttribute("aria-pressed", String(i === n));
+    });
+    $("rdt").textContent = R[n].d.replace(/ \d{4}$/, "");
+    $("rdp").textContent = "Version " + R[n].v + (n === R.length - 1 ? ", the latest" : "") + ". " + R[n].i.length + " changes.";
+    $("old").disabled = n === 0;
+    $("new").disabled = n === R.length - 1;
+    rows(R[n].i.map(function(_, i) {
+      return [n, i];
+    }));
+    if (j !== void 0) {
+      var l = $("rdl").children[j];
+      l.scrollIntoView({ block: "center", behavior: red ? "auto" : "smooth" });
+      l.classList.add("lit");
+      setTimeout(function() {
+        l.classList.remove("lit");
+      }, 1900);
+    }
+  }
+  function find() {
+    q = $("uf").value.trim().toLowerCase();
+    if (q.length < 2) {
+      ch.classList.remove("q");
+      q = "";
+      if (cur >= 0) var k2 = $("uf").value, _ = pick(cur);
+      $("uf").value = k2 || "";
+      return;
+    }
+    var h = [];
+    X.forEach(function(r, i) {
+      r.forEach(function(t, j) {
+        var ok = t.toLowerCase().indexOf(q) >= 0;
+        D[i][j].classList.toggle("hit", ok);
+        if (ok) h.push([i, j]);
+      });
+    });
+    ch.classList.add("q");
+    h.reverse();
+    $("ufo").textContent = h.length === 1 ? "1 change" : h.length + " changes";
+    B.forEach(function(b) {
+      b.setAttribute("aria-pressed", "false");
+    });
+    $("rdt").textContent = h.length ? "“" + $("uf").value.trim() + "”" : "Nothing yet";
+    $("rdp").textContent = h.length ? "Newest first." : "No update has mentioned that. Try a shorter word.";
+    $("old").disabled = $("new").disabled = true;
+    rows(h);
+  }
+  $("uf").addEventListener("input", find);
+  $("old").onclick = function() {
+    pick(cur - 1);
+  };
+  $("new").onclick = function() {
+    pick(cur + 1);
+  };
+  B.forEach(function(b, i) {
+    b.addEventListener("click", function(e) {
+      var j = D[i].indexOf(e.target);
+      if (j >= 0) pick(i, j);
+      else pick(i);
+    });
+    b.addEventListener("pointerover", function(e) {
+      var j = D[i].indexOf(e.target);
+      say(i, j);
+    });
   });
+  function say(i, j) {
+    $("chl").textContent = j >= 0 ? lead(X[i][j]) : R[i].d + ", " + R[i].i.length + " changes";
+  }
+  size();
+  pick(R.length - 1);
+  say(R.length - 1, 0);
+  new ResizeObserver(size).observe(ch);
+  if (!red) D.forEach(function(d, i) {
+    d.forEach(function(e, j) {
+      var a = (i * 31 + j * 137.5) * Math.PI / 180, r = 90 + j * 53 % 130;
+      e.animate([{ transform: "translate(" + Math.cos(a) * r + "px," + (Math.sin(a) * r - 60) + "px)", opacity: 0 }, { transform: "translate(" + Math.cos(a) * r * 0.55 + "px," + (Math.sin(a) * r * 0.55 - 30) + "px)", opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1 }], { duration: 1150, delay: i * 70 + j * 9, easing: "cubic-bezier(.5,0,.15,1.2)", fill: "backwards" });
+    });
+  });
+  var m = false, k = 0;
+  ch.addEventListener("pointerover", function() {
+    m = true;
+    D.forEach(function(d) {
+      d.forEach(function(e) {
+        e.classList.remove("hot");
+      });
+    });
+  });
+  var L = R.length - 1, hot;
+  NL.every(ch, 2400, function() {
+    if (q) return;
+    if (hot) hot.classList.remove("hot");
+    k++;
+    var i = (L * 7 - k * 5 + R.length * 99) % R.length, j = k * 3 % D[i].length;
+    hot = D[i][j];
+    hot.classList.add("hot");
+    say(i, j);
+  }, function() {
+    return m;
+  });
+  $("total").textContent = R.reduce(function(n, r) {
+    return n + r.i.length;
+  }, 0);
 })();

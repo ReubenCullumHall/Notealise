@@ -85,9 +85,9 @@
        by then the six font files have the pipe. Preloading them here only
        changes WHEN they are fetched; the <script> tags at the bottom still run
        them, in the same order, at the same point. -->
-  <link rel="preload" href="nav.js?v=20260929c" as="script" />
+  <link rel="preload" href="nav.js?v=20261222a" as="script" />
   <link rel="preload" href="landing.js?v=20261016a" as="script" />
-  <link rel="stylesheet" href="nav.css?v=20260929c" />
+  <link rel="stylesheet" href="nav.css?v=20261222a" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
   <link rel="stylesheet" href="landing.css?v=20261102a" />
@@ -513,7 +513,8 @@
 <link rel="stylesheet" href="edges.css" />
 <link rel="stylesheet" href="align.css" />
 <link rel="stylesheet" href="highlights.css" />
-<link rel="stylesheet" href="motion.css?v=20261122b" />
+<link rel="stylesheet" href="snap.css?v=20261222a" />
+<link rel="stylesheet" href="motion.css?v=20261222a" />
 </head>
 <body>
   <!-- Loading gate — see the long comment in <head> for what it fixes. Removed
@@ -703,8 +704,6 @@
       window.addEventListener("resize", place);
     })();
   </script>
-  <img class="mark" src="favicon.svg" alt="Notealise" width="34" height="34" />
-
   <!-- Hidden on load so it never competes with the wordmark animation. nav.js
        slides it in on the first scroll past the hero, then leaves it up. -->
   <header class="topbar">
@@ -713,8 +712,9 @@
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="tutorials.html">Tutorials</a>
       <a href="students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="second-brain.html">Second brain</a>
+      <a href="tutorials.html">Tutorials</a>
       <a href="updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -733,7 +733,7 @@
     </div>
   </header>
 
-  <section class="hero" data-topbar-reveal>
+  <section class="hero shero" id="shero" data-topbar-reveal>
     <h1 class="wordmark" aria-label="Notealise">
       <!-- Rendered ink, not live text or a generated SVG reveal (see
            tools/wordmark/README.md for why the old per-slice reveal was retired: on "l"
@@ -893,6 +893,8 @@
       <li><b>Any</b><span>typeface, colour, layout or page theme</span></li>
       <li><b>Spaces</b><span>yours to name and style, to keep different ideas separate</span></li>
     </ul>
+    <!-- the loose notes that click onto the grid (snap.js) -->
+    <div class="scraps" id="scraps" aria-hidden="true"></div>
   </section>
 
   <!-- The narrative, rebuilt 2026-09-13 from site/prototype.html (Reuben: "i love
@@ -907,150 +909,46 @@
        push to main, so keep it that way. -->
   <main class="story">
 
-    <section class="stop" id="start" data-side="left">
-      <div class="stop-head">
-        <p class="stop-eyebrow" data-reveal><b>01</b>What it is</p>
-        <h2 class="stop-title" data-reveal>Shape it until it fits <span class="hl">how you think</span>.</h2>
-      </div>
-      <div class="stop-row">
-        <div class="stop-body" data-reveal>
-          <p>Spaces keep things separate. Not only your notes, but how they look.</p>
-          <p>You can customise a space to fit its role in your ecosystem. Research tight and dark; journal soft and wide.</p>
-        </div>
-<!-- Research vs Journal, one slider (Reuben, 2026-09-14): drag across to
-             reveal one space's look over the other. Starts on the sidebar edge
-             (2026-09-15): both sidebars are 288px, 30% of the 960px capture, so
-             the line sits on the line — change --pos and value together. The two images are the
-             site's own Try-it miniature set to each look (Claude's picks: Research
-             = sans, tight, dark, sky tint; Journal = serif, roomy, light, amber
-             tint). Replace either file with a real app capture at the same size
-             (16:10) and it just works. -->
-        <figure class="compare" data-reveal>
-          <div class="compare-stage" id="compare" style="--pos: 30%">
-            <div class="compare-layer compare-base">
-              <img loading="lazy" decoding="async" src="screenshots/01-journal.jpg?v=20260915" alt="The Journal space: light cream paper, serif type and roomy lines, open on a Sunday diary entry." width="1600" height="1000" />
-              <span class="compare-tag compare-tag-r">Journal</span>
-            </div>
-            <div class="compare-layer compare-top">
-              <img loading="lazy" decoding="async" src="screenshots/01-research.jpg?v=20260915b" alt="The Research space: dark and blue-tinted, with a compact one-line sidebar full of papers and interviews, open on reading notes about sleep and memory with a chart, a table of papers and a checklist." width="1600" height="1000" />
-              <span class="compare-tag compare-tag-l">Research</span>
-            </div>
-            <input class="compare-range" type="range" min="0" max="100" value="30" step="1" aria-label="Slide between the Research look and the Journal look" />
-            <span class="compare-line" aria-hidden="true"></span>
-            <span class="compare-knob" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M15 7l5 5-5 5"/></svg></span>
-          </div>
-        </figure>
-      </div>
-    </section>
+<section class="stop stop-spaces" id="start">
+  <div class="sp-top">
+    <div class="stop-head"><p class="stop-eyebrow" data-reveal><b>01</b>What it is</p><h2 class="stop-title" data-reveal>Shape it until it fits <span class="hl">how you think</span>.</h2></div>
+    <div class="stop-body"><p>Keep your coursework, your own projects and everything else apart. Each space holds its own notes and has its own look.</p><p>Make research tight and dark so you can concentrate, and your journal soft and wide so you want to write in it.</p></div>
+  </div>
+  <div class="sp" id="sp"></div>
+</section>
 
-    <section class="stop stop-center">
-      <div class="stop-head">
-        <p class="stop-eyebrow" data-reveal><b>02</b>What it isn&rsquo;t</p>
-        <h2 class="stop-title" data-reveal>Your notes <span class="hl">don&rsquo;t live inside</span> the app.</h2>
-      </div>
-      <div class="stop-body" data-reveal>
-        <p>No account. No server. No format only Notealise can read.</p>
-        <p>Delete the app and your notes stay exactly where they were.</p>
-      </div>
-      <!-- "Show the insides" (Reuben, 2026-09-14): the note, and the plain file
-           it is. The file side is exactly what the app writes — a palette
-           highlight is <mark class="hl-NAME"> (CLAUDE.md rule 4). -->
-      <div class="insides" data-reveal>
-        <figure class="inside-card inside-app">
-          <figcaption><span>In Notealise</span></figcaption>
-          <div class="inside-note">
-            <p class="inside-h">Tuesday</p>
-            <p>Sent Priya the <strong>first draft</strong>. Numbers due Thursday.</p>
-            <p>Still need to <mark>book the dentist</mark>. Third week running.</p>
-          </div>
-        </figure>
-        <span class="inside-eq" aria-hidden="true">=</span>
-        <figure class="inside-card inside-file">
-          <figcaption><span>On your disk</span><code>Journal/Tuesday.md</code></figcaption>
-<pre><b># Tuesday</b>
+<section class="stop stop-turn">
+  <div class="turn-row">
+    <div>
+      <div class="stop-head"><p class="stop-eyebrow" data-reveal><b>02</b>What it isn&rsquo;t</p><h2 class="stop-title" data-reveal>Your notes <span class="hl">don&rsquo;t live inside</span> the app.</h2></div>
+      <div class="stop-body"><p>No account. No server. No format only Notealise can read.</p><p>Delete the app and your notes stay exactly where they were.</p></div>
+      <div class="turn-sw" role="group" aria-label="Which side of the page"><button type="button" data-side-of="0" aria-pressed="true">In Notealise</button><button type="button" data-side-of="1" aria-pressed="false">On your disk</button></div>
+    </div>
+    <div class="turn" id="turn" tabindex="0" role="button" aria-label="A note called Tuesday. Turn it over to see the plain file"><canvas id="turnc" aria-hidden="true"></canvas></div>
+  </div>
+</section>
 
-Sent Priya the <b>**first draft**</b>. Numbers due Thursday.
+<section class="stop stop-paper" id="pap">
+  <div class="pp-bg" aria-hidden="true"></div>
+  <div class="pp-in">
+    <div class="pp-l">
+      <div class="stop-head"><p class="stop-eyebrow" data-reveal><b>03</b>Pick your paper</p><h2 class="stop-title" data-reveal>Write on the <span class="hl">paper you like</span>.</h2></div>
+      <div class="stop-body"><p>Lined, grid, dot grid, graph paper or a soft grain, with a wash of colour underneath if you want one.</p><p>Each space keeps its own, so your essays can sit on lined paper and your maths on graph.</p></div>
+    </div>
+    <div class="pp-note"><div class="pp-w" id="ppw" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Write on the paper" spellcheck="false"></div><div class="pp-d" id="ppd" aria-hidden="true"></div></div>
+  </div>
+  <div class="pp-pick"><div class="pp-sheets" role="group" aria-label="Paper"></div><div class="pp-inks" role="group" aria-label="Colour underneath"></div></div>
+</section>
 
-Still need to &lt;mark class="hl-amber"&gt;book the dentist&lt;/mark&gt;. Third week running.</pre>
-        </figure>
-      </div>
-    </section>
-
-
-    <!-- 03, Pick your paper (Reuben, 2026-09-13: the page never showed what
-         makes the app a pleasure to open). The paper styles are the app's own —
-         the rules are ported from app.css's [data-page-look] blocks and the names
-         from shared/looks.ts. If those change, these fall out of step. -->
-    <section class="stop" data-side="left">
-      <div class="stop-head">
-        <p class="stop-eyebrow" data-reveal><b>03</b>Pick your paper</p>
-        <h2 class="stop-title" data-reveal>Write on the <span class="hl">paper you like</span>.</h2>
-      </div>
-      <div class="stop-row">
-        <div class="stop-body" data-reveal>
-          <p>Lined, grid, dot grid, graph paper or a soft grain, with a wash of colour underneath if you want one.</p>
-          <p>Each space keeps its own. The journal on lined paper, the maths on graph.</p>
-        </div>
-        <div class="paper" data-reveal>
-          <div class="paper-page" id="paperPage" data-look="lined">
-            <p class="paper-h">Tuesday</p>
-            <p>Sent Priya the first draft. Numbers due Thursday.</p>
-            <p>Walked back the long way, past the allotments.</p>
-            <p>Still need to book the dentist. Third week running.</p>
-          </div>
-          <div class="paper-controls">
-            <div class="paper-looks" role="group" aria-label="Paper">
-              <button type="button" data-look="none">Plain</button>
-              <button type="button" data-look="lined" class="on">Lined</button>
-              <button type="button" data-look="grid">Grid</button>
-              <button type="button" data-look="dots">Dot grid</button>
-              <button type="button" data-look="graph">Graph</button>
-              <button type="button" data-look="grain">Grain</button>
-            </div>
-            <div class="paper-washes" role="group" aria-label="Colour underneath">
-              <button type="button" data-wash="none" class="on" aria-label="No colour"></button>
-              <button type="button" data-wash="amber" aria-label="Amber"></button>
-              <button type="button" data-wash="sage" aria-label="Sage"></button>
-              <button type="button" data-wash="sky" aria-label="Sky"></button>
-              <button type="button" data-wash="rose" aria-label="Rose"></button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 04, Moving in. (The "Meanwhile, elsewhere" stats on other apps that sat
-         above this were cut 2026-09-15 — Reuben: wrong for the vibe.) What an import does is from src/main/importers: six
-         formats, one new space per import, and an "Import Report" note (report.ts)
-         listing anything skipped or brought in with some loss. The numbers in the
-         report card are an EXAMPLE and are labelled as one. -->
-    <section class="stop" data-side="right">
-      <div class="stop-head stop-head-center">
-        <p class="stop-eyebrow" data-reveal><b>04</b>Moving in</p>
-        <h2 class="stop-title" data-reveal>Bring your notes <span class="hl">with you</span>.</h2>
-      </div>
-      <div class="stop-row">
-        <div class="stop-body" data-reveal>
-          <p>Notion, Google Keep, Apple Notes, Word, HTML or plain Markdown. Point Notealise at what you exported and your notes come across.</p>
-          <p>They arrive in a space of their own, with a report of anything that didn&rsquo;t come over cleanly. Nothing goes missing quietly.</p>
-        </div>
-        <div class="move" data-reveal>
-          <!-- The row of name chips (Notion / Google Keep / …) was removed
-               2026-09-16: the lede beside it already lists exactly the same
-               six names in a sentence, so the chips said it twice. -->
-          <div class="move-report">
-            <p class="move-cap">Import Report.md &middot; <span>example</span></p>
-            <p class="move-h"># Import Report</p>
-            <!-- Keep this at 10 or fewer (Reuben, 2026-09-16): the app can't
-                 carry that many spaces yet, so the example must not show a
-                 number it couldn't actually produce. -->
-            <p>214 notes and 8 folders created.</p>
-            <p class="move-h2">## Imported with some loss</p>
-            <p>&ndash; <b>Reading list</b> &mdash; an embedded board became a plain list</p>
-          </div>
-        </div>
-      </div>
-    </section>
+<section class="stop stop-move" data-side="left">
+  <div class="stop-head"><p class="stop-eyebrow" data-reveal><b>04</b>Moving in</p><h2 class="stop-title" data-reveal>Bring your notes <span class="hl">with you</span>.</h2></div>
+  <div class="stop-body"><p style="max-width:52ch">Got two years of class notes in another app? Export them, point Notealise at the file, and they arrive in a space of their own, with a short report of what was brought in. <span>Pick where yours are now.</span></p></div>
+  <div class="mach-wrap"><div class="mach" id="mach">
+    <svg class="wires" aria-hidden="true"></svg>
+    <div class="srcs" role="group" aria-label="Where your notes are now"></div>
+    <div class="fold" id="fold2" aria-live="off"><div class="back"></div><div class="out o1"></div><div class="out o2"></div><div class="out o3"></div><div class="front"><b>0</b><span></span></div></div>
+  </div></div>
+</section>
 
   </main>
 
@@ -1230,7 +1128,7 @@ Still need to &lt;mark class="hl-amber"&gt;book the dentist&lt;/mark&gt;. Third 
         <details><summary>Is it really free?</summary><p>Yes. No trial and no subscription.</p></details>
         <details><summary>Is there a phone app?</summary><p>No. It&rsquo;s built for Windows, for Linux and for Macs, both Apple silicon and Intel.</p></details>
         <details><summary>Why does my computer warn me when I open it?</summary><p>Notealise isn&rsquo;t signed with a paid certificate yet, so Windows and macOS ask you to confirm the first time. That&rsquo;s the only reason. Step-by-step guides for <a href="install/windows.html">Windows</a> and <a href="install/mac.html">Mac</a>.</p></details>
-        <details><summary>Does it work offline?</summary><p>Yes. It runs on your computer and only goes online to check for updates, or to fetch an extra font if you pick one. <a href="privacy.html">Everything it connects to</a>.</p></details>
+        <details><summary>Does it work offline?</summary><p>Yes. It runs on your computer. It goes online to check for updates, to look up the title of a link you paste, to play a web video, and to download extras like a font or the file Transcribe needs. <a href="privacy.html">Everything it connects to</a>.</p></details>
         <details><summary>Can I use it on two computers?</summary><p>There&rsquo;s no built-in sync. Keep your notes folder in OneDrive, Dropbox or iCloud Drive (on Linux, Dropbox) and open it on each computer, Windows, Mac or Linux. Just don&rsquo;t edit the same note on both at once.</p></details>
         <details><summary>Will my notes open in Obsidian or VS Code?</summary><p>Yes. They&rsquo;re ordinary Markdown files, so other apps can open the same folder. A few extras, like coloured text, can look plainer there.</p></details>
       </div>
@@ -1240,6 +1138,7 @@ Still need to &lt;mark class="hl-amber"&gt;book the dentist&lt;/mark&gt;. Third 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="index.html">Home</a>
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
     </nav>
@@ -1457,13 +1356,14 @@ Still need to &lt;mark class="hl-amber"&gt;book the dentist&lt;/mark&gt;. Third 
     if (window.__wmPlaying) { __startTagline(); }
     else { document.addEventListener("wm-playing", __startTagline, { once: true }); }
   </script>
-  <script src="nav.js?v=20260929c"></script>
+  <script src="nav.js?v=20261222a"></script>
   <script src="landing.js?v=20261016a"></script>
   <!-- Download for macOS: picks the Mac build, or asks which Mac in a popup -->
   <script src="mac-chip.js?v=20261029a"></script>
   <script src="mac-chooser.js?v=20261029a"></script>
 <script src="home.js"></script>
 <script src="hover.js"></script>
-<script src="motion.js?v=20261122b"></script>
+<script src="snap.js?v=20261222a"></script>
+<script src="motion.js?v=20261222a"></script>
 </body>
 </html>

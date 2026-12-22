@@ -200,31 +200,31 @@
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: 200ms; }
 
-/* What we offer and the pages inside it (Tutorials, every guide, What's new)
+/* The inner pages (Students, Second brain, Tutorials, What's new, every guide)
    behave like the install guide (Reuben, 2026-11-21): the page rises into place
    the way the guide does, and the top bar doesn't move or fade at all.
    The rules are read from the page being arrived at. */
-body:is(.page-theme-offer, .page-theme-tutorials, .page-theme-updates) .topbar {
+body.inner .topbar {
   view-transition-name: site-topbar;
 }
 /* What's new already keeps this space for the scrollbar (updates.css). All of
    them must, or the bar's links shift sideways between these pages. */
-html:has(> body:is(.page-theme-offer, .page-theme-tutorials, .page-theme-updates)) { scrollbar-gutter: stable; }
+html:has(> body.inner) { scrollbar-gutter: stable; }
 ::view-transition-group(site-topbar) { animation: none; }
 /* The previous page's bar, already complete, stays on top for the whole change,
    so a long page whose links are still being set up never shows a gap. Arriving
    from outside these pages there is no previous bar, and the new one shows. */
-:root:has(> body:is(.page-theme-offer, .page-theme-tutorials, .page-theme-updates))::view-transition-old(site-topbar) {
+:root:has(> body.inner)::view-transition-old(site-topbar) {
   animation: none; opacity: 1; mix-blend-mode: normal; z-index: 1;
 }
-:root:has(> body:is(.page-theme-offer, .page-theme-tutorials, .page-theme-updates))::view-transition-new(site-topbar) {
+:root:has(> body.inner)::view-transition-new(site-topbar) {
   animation: none; opacity: 1; mix-blend-mode: normal;
 }
-:root:has(> body:is(.page-theme-offer, .page-theme-tutorials, .page-theme-updates))::view-transition-old(root) {
+:root:has(> body.inner)::view-transition-old(root) {
   animation: 120ms ease-out both nested-fade-out;
 }
 /* Starts as the old page finishes leaving, so two pages' words never overlap. */
-:root:has(> body:is(.page-theme-offer, .page-theme-tutorials, .page-theme-updates))::view-transition-new(root) {
+:root:has(> body.inner)::view-transition-new(root) {
   animation: 460ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both nested-rise;
 }
 @keyframes nested-fade-out { to { opacity: 0; } }
@@ -308,26 +308,17 @@ html:has(> body:is(.page-theme-offer, .page-theme-tutorials, .page-theme-updates
   white-space: nowrap;
   transition: color .14s ease;
 }
-.topbar-links a[href$="tutorials.html"] { --tab-c: var(--c-tutorials); }
-.topbar-links a[href$="students.html"] { --tab-c: var(--c-students); }
-.topbar-links a[href$="updates.html"] { --tab-c: var(--c-updates); }
-.topbar-links a[href$="what-we-offer.html"] { --tab-c: var(--c-offer); }
+.topbar-links a[href$="students.html"] { --tab-c: #e58f69; }
+.topbar-links a[href$="second-brain.html"] { --tab-c: #d59aba; }
+.topbar-links a[href$="tutorials.html"] { --tab-c: #8fb0e2; }
+.topbar-links a[href$="updates.html"] { --tab-c: #86bfa3; }
 .topbar-links a:hover { color: var(--ink); }
-/* nav.js swaps the links in. Held back until then so the old three never flash;
-   if the script never arrives, the page's own links appear after a moment. */
-@media (scripting: enabled) {
-  .topbar-links:not(.is-built) { visibility: hidden; animation: topbar-links-fallback 0s linear 1.2s forwards; }
-}
-@keyframes topbar-links-fallback { to { visibility: visible; } }
 /* The Students link reads "Notealise for students" on desktop; at the mobile
    breakpoint that label overflows the crammed nav, so it shortens to
    "Students" (the label the footer keeps in full). */
 .topbar-links .tb-narrow { display: none; }
 .topbar-links a.is-active { color: var(--ink); font-weight: 600; }
 body[class*="page-theme-"] .topbar { border-bottom: 2px solid var(--accent); }
-/* Tutorials and What's new keep What we offer's bar exactly; only their own
-   highlighter colour inside the page differs. */
-body[class*="page-theme-"] .topbar.in-offer { border-bottom-color: var(--c-offer); }
 
 .topbar-social {
   justify-self: end;
@@ -617,3 +608,51 @@ body.page[class*="page-theme-"] .page-eyebrow {
 @media (max-width: 480px) {
   .footer { justify-content: center; text-align: center; }
 }
+
+/* Four pages in the bar (Reuben, 2026-12-22): the long Students label shortens sooner, and on a phone
+   (and up to 44rem, where they would touch the name and the icons) the four links take the whole bar. The social icons move to the foot of the page there (nav.js). */
+@media (max-width: 62rem) {
+  .topbar-links .tb-wide {
+    display: none;
+  }
+  .topbar-links .tb-narrow {
+    display: inline;
+  }
+}
+@media (max-width: 44rem) {
+  .topbar {
+    padding-inline: 12px !important;
+  }
+  .topbar-brand span,
+  .topbar-social {
+    display: none !important;
+  }
+  .topbar {
+    display: flex !important;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .topbar-links {
+    gap: clamp(8px, calc(4.4vw - 5px), 20px) !important;
+    position: static !important;
+    transform: none !important;
+    overflow: visible !important;
+    flex: none;
+    width: max-content;
+  }
+  .topbar-links a {
+    flex: none;
+    font-size: 13px !important;
+    letter-spacing: -.01em !important;
+    padding-inline: 0 !important;
+    margin-inline: 0 !important;
+  }
+}
+.footer-social { display: none; }
+@media (max-width: 44rem) {
+  .topbar .social-toggle { display: none !important; }
+  .footer-social { display: flex; justify-content: center; gap: 6px; width: 100%; }
+  .footer-social a { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--muted); }
+  .footer-social svg { width: 20px; height: 20px; fill: currentColor; }
+}
+@media (max-width: 345px) { .topbar-links a { font-size: 12px !important; } }

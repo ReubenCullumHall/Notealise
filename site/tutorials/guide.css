@@ -1,0 +1,83 @@
+/* A guide in the "Snap 1" look, over tutorial.css. */
+
+.guide {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: clamp(34px, 6vh, 70px) var(--gutter) 120px !important;
+  display: block;
+}
+.guide .tut-back {
+  font: 500 16px/1 var(--face);
+  color: var(--soft);
+  padding: 12px 0;
+  margin-bottom: 22px;
+}
+.guide h1 {
+  margin: 0 !important;
+  font: 600 clamp(42px, 6.6vw, 104px)/1 var(--face) !important;
+  letter-spacing: -.055em !important;
+  max-width: 15ch;
+  text-wrap: balance;
+}
+.guide .page-lede {
+  font: 400 clamp(18px, 1.5vw, 22px)/1.5 var(--face) !important;
+  color: var(--soft);
+  max-width: 44ch;
+  margin: 26px 0 0 !important;
+}
+.guide h2 {
+  margin: 84px 0 24px !important;
+  font: 600 clamp(28px, 3vw, 46px)/1.05 var(--face) !important;
+  letter-spacing: -.045em !important;
+  border: 0 !important;
+}
+.guide .tut-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  gap: 18px;
+  margin: 0 0 26px;
+}
+.guide .tut-card {
+  border: 0;
+  border-radius: 8px !important;
+  padding: 28px 30px 30px;
+  background: var(--raised);
+  box-shadow: 0 18px 28px -26px rgb(0 0 0/.6);
+  scroll-margin-top: 110px;
+  display: flex;
+  flex-direction: column;
+}
+.guide .tut-card:has(:target) {
+  box-shadow: 0 0 0 3px var(--sel);
+}
+.guide h3[id] {
+  scroll-margin-top: 130px;
+}
+.guide .tut-card h3 {
+  font: 600 24px/1.15 var(--face) !important;
+  letter-spacing: -.035em !important;
+}
+.guide .tut-card-row {
+  margin: 18px 0;
+}
+.guide .tut-card p {
+  font: 400 17px/1.6 var(--face) !important;
+  color: var(--soft);
+}
+.guide > p:not(.page-lede) {
+  font: 400 18px/1.6 var(--face);
+  color: var(--soft);
+  max-width: 60ch;
+}
+.guide code,
+.guide kbd {
+  font: 500 .92em/1.3 var(--gmono);
+  background: color-mix(in oklab, var(--sel) 24%, var(--bg));
+  border: 0;
+  padding: .16em .4em;
+  color: var(--ink);
+}
+.guide strong {
+  color: var(--ink);
+}

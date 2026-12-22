@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,31 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Colours — Notealise" />
   <meta name="twitter:description" content="Highlights, text colours, colours of your own, and a colour for every heading, in Notealise." />
-  <link rel="stylesheet" href="../nav.css" />
-  <link rel="stylesheet" href="tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="../hover.css" />
-<link rel="stylesheet" href="../edges.css" />
-<link rel="stylesheet" href="../align.css" />
-<link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="../landing.css?v=20261222a" />
+  <link rel="stylesheet" href="../base.css?v=20261222a" />
+  <link rel="stylesheet" href="../home.css?v=20261222a" />
+  <link rel="stylesheet" href="../hover.css?v=20261222a" />
+  <link rel="stylesheet" href="../edges.css?v=20261222a" />
+  <link rel="stylesheet" href="../align.css?v=20261222a" />
+  <link rel="stylesheet" href="../highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="../pages.css?v=20261222a" />
+  <link rel="stylesheet" href="tutorial.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222a" />
+  <link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner guide-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="../index.html">
       <img src="../favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="../tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="../students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="../second-brain.html">Second brain</a>
+      <a href="../tutorials.html" class="is-active" aria-current="true">Tutorials</a>
       <a href="../updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,7 +58,8 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="story">
+<div class="page-main guide">
     <a class="tut-back" href="../tutorials.html">&larr; All tutorials</a>
     <h1><span class="hl">Colours</span></h1>
     <p class="page-lede">Select some words and a small bar of colours appears above them. The <strong>A</strong> on the format bar opens the same colours.</p>
@@ -60,7 +67,7 @@
     <h2>Colouring words</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>The bar over a selection</h3>
+        <h3 id="c1">The bar over a selection</h3>
         <div class="tut-card-row">
           <code>Select words</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -70,7 +77,7 @@
         <p>Press ▉ for a highlight or <strong>A</strong> for text colour, then pick one of the ten colours. The bar keeps to whichever of the two you used last.</p>
       </article>
       <article class="tut-card">
-        <h3>Highlight in one go</h3>
+        <h3 id="c2">Highlight in one go</h3>
         <div class="tut-card-row">
           <code>Ctrl/Cmd + Shift + H</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -80,7 +87,7 @@
         <p>Highlights the selected words in amber. For any other colour, use the bar.</p>
       </article>
       <article class="tut-card">
-        <h3>Any colour</h3>
+        <h3 id="c3">Any colour</h3>
         <div class="tut-card-row">
           <code>+</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -90,7 +97,7 @@
         <p>Press <strong>+</strong> at the end of the bar to open a colour square. Drag it, slide the strip under it, or type a hex such as <code>#e07b5c</code>, then press Apply.</p>
       </article>
       <article class="tut-card">
-        <h3>Recent and starred colours</h3>
+        <h3 id="c4">Recent and starred colours</h3>
         <div class="tut-card-row">
           <code>★</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -100,7 +107,7 @@
         <p>Under the square, your three most recent colours sit beside up to five starred ones. Press the star by the hex box to star a colour, and right-click a starred colour to unstar it. They are the same in every colour picker.</p>
       </article>
       <article class="tut-card">
-        <h3>Take it off</h3>
+        <h3 id="c5">Take it off</h3>
         <div class="tut-card-row">
           <code>✕</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -113,7 +120,7 @@
     <h2>A colour for a kind of text</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>Headings, bold and links</h3>
+        <h3 id="c6">Headings, bold and links</h3>
         <div class="tut-card-row">
           <code>Look &rarr; Colour</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -124,19 +131,24 @@
       </article>
     </div>
     <p>The ten named colours adjust themselves for light and dark pages. A colour of your own stays exactly as you picked it on both, so check it on each.</p>
+  </div>
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="../index.html">Home</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js"></script>
-<script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+  <script src="../nav.js?v=20261222a"></script>
+  <script src="../landing.js?v=20261222a"></script>
+  <script src="../home.js?v=20261222a"></script>
+  <script src="../hover.js?v=20261222a"></script>
+  <script src="../pages.js?v=20261222a"></script>
+  <script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

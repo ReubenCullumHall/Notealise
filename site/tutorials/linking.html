@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,25 +15,31 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Linking your notes — Notealise" />
   <meta name="twitter:description" content="Every kind of link in Notealise, and how to make each one." />
-  <link rel="stylesheet" href="../nav.css" />
-  <link rel="stylesheet" href="tutorial.css" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-<link rel="stylesheet" href="../hover.css" />
-<link rel="stylesheet" href="../edges.css" />
-<link rel="stylesheet" href="../align.css" />
-<link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="../landing.css?v=20261222a" />
+  <link rel="stylesheet" href="../base.css?v=20261222a" />
+  <link rel="stylesheet" href="../home.css?v=20261222a" />
+  <link rel="stylesheet" href="../hover.css?v=20261222a" />
+  <link rel="stylesheet" href="../edges.css?v=20261222a" />
+  <link rel="stylesheet" href="../align.css?v=20261222a" />
+  <link rel="stylesheet" href="../highlights.css?v=20261222a" />
+  <link rel="stylesheet" href="../pages.css?v=20261222a" />
+  <link rel="stylesheet" href="tutorial.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222a" />
+  <link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body class="page page-theme-tutorials">
+<body class="inner guide-pg">
   <header class="topbar is-visible">
     <a class="topbar-brand" href="../index.html">
       <img src="../favicon.svg" alt="" />
       <span>Notealise</span>
     </a>
     <nav class="topbar-links">
-      <a href="../tutorials.html" class="is-active" aria-current="page">Tutorials</a>
       <a href="../students.html"><span class="tb-wide">Notealise for students</span><span class="tb-narrow">Students</span></a>
+      <a href="../second-brain.html">Second brain</a>
+      <a href="../tutorials.html" class="is-active" aria-current="true">Tutorials</a>
       <a href="../updates.html">What&rsquo;s new</a>
     </nav>
     <div class="topbar-social">
@@ -52,7 +58,8 @@
     </div>
   </header>
 
-  <main class="page-main">
+  <main class="story">
+<div class="page-main guide">
     <a class="tut-back" href="../tutorials.html">&larr; All tutorials</a>
     <h1><span class="hl">Linking</span> your notes</h1>
     <p class="page-lede">Type <code>[[</code> anywhere in a note to connect it to another one, and pick from the list.</p>
@@ -60,7 +67,7 @@
     <h2>The six forms</h2>
     <div class="tut-cards">
       <article class="tut-card">
-        <h3>By name</h3>
+        <h3 id="c1">By name</h3>
         <div class="tut-card-row">
           <code>[[Waves]]</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -70,7 +77,7 @@
         <p>Pick a note from the list. This is the everyday one.</p>
       </article>
       <article class="tut-card">
-        <h3>By path</h3>
+        <h3 id="c2">By path</h3>
         <div class="tut-card-row">
           <code>[[Term 3/Waves]]</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -80,7 +87,7 @@
         <p>The list writes this for you when two notes share a name, or the note is in another space. Only the name shows.</p>
       </article>
       <article class="tut-card">
-        <h3>In your own words</h3>
+        <h3 id="c3">In your own words</h3>
         <div class="tut-card-row">
           <code>[[Waves|the waves chapter]]</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -90,7 +97,7 @@
         <p>Pick the note, then type <code>|</code> and your words just before the <code>]]</code>. Your words show; the link still opens Waves.</p>
       </article>
       <article class="tut-card">
-        <h3>Straight to a heading</h3>
+        <h3 id="c4">Straight to a heading</h3>
         <div class="tut-card-row">
           <code>[[Waves#Interference]]</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -100,7 +107,7 @@
         <p>In the list, press <strong>&rarr;</strong> on a note (or click its arrow), then pick a heading. Type <code>[[#</code> for the headings in this note.</p>
       </article>
       <article class="tut-card">
-        <h3>Straight to a paragraph</h3>
+        <h3 id="c5">Straight to a paragraph</h3>
         <div class="tut-card-row">
           <code>[[Waves#^k3x9]]</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -110,7 +117,7 @@
         <p>Right-click the six dots beside a line, choose <strong>Copy link to block</strong>, then paste it into any note. The link shows the paragraph&rsquo;s first words.</p>
       </article>
       <article class="tut-card">
-        <h3>A folder</h3>
+        <h3 id="c6">A folder</h3>
         <div class="tut-card-row">
           <code>[[Term 3]]</code>
           <span class="tut-arrow" aria-hidden="true">&rarr;</span>
@@ -121,19 +128,24 @@
       </article>
     </div>
     <p>To change where a link goes, right-click it and pick again. Your own words stay.</p>
+  </div>
   </main>
 
   <footer class="footer">
     <span class="footer-brand">Notealise <span class="footer-est">est. 2026</span></span>
     <nav class="footer-links">
+      <a href="../index.html">Home</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../terms.html">Terms</a>
     </nav>
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js"></script>
-<script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+  <script src="../nav.js?v=20261222a"></script>
+  <script src="../landing.js?v=20261222a"></script>
+  <script src="../home.js?v=20261222a"></script>
+  <script src="../hover.js?v=20261222a"></script>
+  <script src="../pages.js?v=20261222a"></script>
+  <script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

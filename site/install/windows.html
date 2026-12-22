@@ -8,25 +8,34 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
   <!-- The site's shared tokens, fonts and dark blocks (nav.css) load FIRST so
        guide.css below can still override anything it needs. These pages carry
-       no .topbar and no .page class, so nav.css contributes only colours,
-       type and ::selection here — nothing structural. -->
+       no .topbar and no .page class. home.css then sets the site's colours, fonts
+       and dot grid, and read.css the look these pages share with Privacy and Terms. -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
-  <link rel="stylesheet" href="../nav.css?v=20260916b" />
-  <link rel="stylesheet" href="guide.css?v=20260916a" />
+  <link rel="stylesheet" href="../nav.css?v=20261222a" />
+  <link rel="stylesheet" href="guide.css?v=20261222b" />
+<link rel="stylesheet" href="../home.css?v=20261222b" />
 <link rel="stylesheet" href="../hover.css" />
 <link rel="stylesheet" href="../edges.css" />
 <link rel="stylesheet" href="../align.css" />
 <link rel="stylesheet" href="../highlights.css" />
-<link rel="stylesheet" href="../motion.css?v=20261122b" />
+<link rel="stylesheet" href="../read.css?v=20261222b" />
+<link rel="stylesheet" href="../motion.css?v=20261222a" />
 </head>
-<body data-os="windows">
+<body class="rd ins" data-os="windows">
   <a href="../" aria-label="Notealise home"><img class="mark" src="../favicon.svg" alt="Notealise" width="34" height="34" /></a>
 
   <main>
+    <div class="ins-top">
+    <div>
     <p class="eyebrow">Windows</p>
-    <h1>Opening Notealise for the first time</h1>
+    <h1>Opening Notealise for the <span class="hl">first time</span></h1>
+    </div>
+    <div class="ins-say">
     <p class="lede">Here is how to get past the warning Windows shows for an app it has not seen before.</p>
     <p class="lede why">Notealise is not signed with a Microsoft certificate &mdash; I have not bought one yet. That is the only reason the warning appears. The full source is <a href="https://github.com/ReubenCullumHall/Notealise" rel="noopener">on GitHub</a>.</p>
+
+    </div>
+    </div>
 
     <p class="status">
       <b class="status-msg">Ready to install Notealise for Windows.</b>
@@ -42,6 +51,7 @@
       <li>
         <h2>Click &ldquo;More info&rdquo;</h2>
         <p>Windows shows a blue box headed <strong>Windows protected your PC</strong>. At first it only offers <em>Don&rsquo;t run</em>. Click the small <strong>More info</strong> link to reveal the rest.</p>
+        <div class="step-pic">
         <figure class="mock" aria-label="Drawing of the Windows SmartScreen warning">
           <div class="mock-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3.5v5.5c0 5-3.4 8-8 9.5-4.6-1.5-8-4.5-8-9.5V6.5z"/></svg>
@@ -53,11 +63,13 @@
             <span class="mock-btn">Don&rsquo;t run</span>
           </div>
         </figure>
+        </div>
       </li>
 
       <li>
         <h2>Click &ldquo;Run anyway&rdquo;</h2>
         <p>The box now names the app and shows a <strong>Run anyway</strong> button. Click it. Notealise installs and opens, and Windows will not ask again.</p>
+        <div class="step-pic">
         <figure class="mock" aria-label="Drawing of the same warning after clicking More info, now showing a Run anyway button">
           <div class="mock-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3.5v5.5c0 5-3.4 8-8 9.5-4.6-1.5-8-4.5-8-9.5V6.5z"/></svg>
@@ -70,12 +82,17 @@
             <span class="mock-btn">Don&rsquo;t run</span>
           </div>
         </figure>
+        </div>
       </li>
     </ol>
 
+    <div class="ins-end">
+    <div>
     <p class="aside">Nothing happened when you double-clicked? Some browsers hold the file until you confirm the download. Check the download bar or your <strong>Downloads</strong> folder and open it from there.</p>
 
     <a class="back" href="../">&larr; Back to the download page</a>
+    </div>
+    </div>
   </main>
 
   <footer class="footer">
@@ -83,9 +100,9 @@
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
-  <script src="../nav.js?v=20260916a"></script>
+  <script src="../nav.js?v=20261222a"></script>
   <script src="guide.js?v=20261029a"></script>
 <script src="../hover.js"></script>
-<script src="../motion.js?v=20261122b"></script>
+<script src="../motion.js?v=20261222a"></script>
 </body>
 </html>

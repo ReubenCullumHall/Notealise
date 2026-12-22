@@ -1,5 +1,9 @@
 # Site design directive
 
+> **2026-12-22, newest.** The whole site was rebuilt in the "Snap 1" look; see "The Snap 1 site" at the end
+> of this file. It wins over everything below about Students, Tutorials, What's new, the menu and Home's
+> sections 01 to 04.
+
 > **2026-09-14 — read first.** Reuben's brand rulings in `reference/05-brand-feel.md` supersede
 > the older rules below wherever they disagree: the site now follows the visitor's light/dark
 > setting (not light only), has crayon yellow `#f5c518` as its one colour plus a soft
@@ -1798,3 +1802,28 @@ changes**). No library, no outside request — the Privacy page lists every outs
   arriving at `index.html#download` (Students' Download it free) lands with it in the middle of the
   screen below the top bar — `scroll-margin-top` on `.walk.unavailable` in `landing.css`. It assumes the
   line wraps to two lines, which it does at phone widths.
+
+## The Snap 1 site (2026-12-22)
+
+Reuben chose it after turning down every restyle; don't offer new looks unless he asks.
+
+- **The idea:** loose scraps of notes drift, then click onto the dot grid. Each page has one highlighter colour
+  (Students coral `#e58f69`, Second brain pink `#d59aba`, Tutorials blue `#8fb0e2`, What's new green `#86bfa3`).
+- **Files:** Home = `index.html` + `snap.css` + `snap.js`. Every other page = `base.css` (the base Home keeps in its own
+  `<style>`) + `pages.css` + `pages.js` + its own script (`students.js`, `second-brain.js`, `tutorials.js`, `updates.js`);
+  guides add `tutorials/tutorial.css` + `guide.css`. Order in the head: nav, landing, base, home, hover, edges, align,
+  highlights, pages, the page's own, motion last.
+- **Kept word for word from the old Home:** the loading screen, the Try it demo, "Now it's time to walk the path", the
+  phone ending, the download buttons.
+- **Menu:** four links written in each page's own markup (nav.js no longer builds them). Up to 44rem wide they take the
+  whole bar and the social icons sit at the foot of the page.
+- **Nothing below may move:** anything that changes by itself or on a click keeps room for its tallest version
+  (`NL.room`, and the questions' reserved height).
+- **Light and dark:** a themed rule needs both forms, `:root[data-theme=dark]` and its `prefers-color-scheme` twin.
+- **What's new** is drawn from the cards `tools/whats-new.py` writes; they stay in the page, hidden, and show as a list
+  with no script. **The Tutorials search** comes from `tools/tutorials-index.py`.
+- **"What we offer" is gone** (Reuben, 2026-12-22); `vercel.json` sends its address to Home.
+- **Privacy, Terms and the install guides** match too (`read.css`, the same day; words untouched). Computer: the title and
+  opening lines stay on the left while the text scrolls; guides put each step's drawing on a coloured block beside the
+  words. The guides keep no menu, only the logo, and "Not working?" opens beside the last note so nothing jumps.
+- Kit and the site as it was: `drafts/site-revamp-2026-12/` (`site5/go_live.py`, `live-before/`, `removed-from-site/`).

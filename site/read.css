@@ -1,0 +1,146 @@
+/* The pages you read or follow: Privacy, Terms and the three install guides, in the
+   "Snap 1" look (Reuben, 2026-12-22: "match those pages too"). Loads after home.css (colours,
+   fonts, dot grid) and the shared sheets, before motion.css. The install guides' own
+   install/guide.css still owns their arrival motion and basic layout; this restyles it. */
+
+:root { --rg: clamp(24px, 7vw, 100px); }
+html { overflow-x: clip; }
+body.rd {
+  --sel: #e58f69; --accent: #e58f69;
+  background-color: var(--bg);
+  background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.4px);
+  background-size: 24px 24px;
+  color: var(--ink);
+  font-family: var(--face);
+}
+.rd h1 {
+  margin: 0; max-width: 12ch;
+  font: 600 clamp(42px, 5.4vw, 84px)/1 var(--face); letter-spacing: -.055em;
+  color: var(--ink); text-wrap: balance;
+}
+.rd h2 { font-family: var(--face); font-weight: 600; letter-spacing: -.04em; color: var(--ink); text-wrap: balance; }
+.rd .hl {
+  --hl-band: color-mix(in oklab, var(--sel) var(--hl-soft), var(--bg));
+  background-image: linear-gradient(transparent calc(var(--hl-top) - 1%), var(--hl-band) var(--hl-top), var(--hl-band) var(--hl-bottom), transparent calc(var(--hl-bottom) + 1%));
+}
+.rd code {
+  font: 500 .9em/1.3 var(--gmono); color: var(--ink);
+  background: color-mix(in oklab, var(--sel) 24%, var(--bg)); padding: .14em .4em;
+}
+.rd .page-back, .rd .back {
+  display: inline-flex; align-items: center; min-height: 44px; margin: 0;
+  font: 500 16px/1 var(--face); color: var(--soft); text-decoration: none;
+}
+.rd .page-back:hover, .rd .back:hover { color: var(--ink); }
+.rd a:focus-visible, .rd summary:focus-visible, .rd button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* ── Privacy and Terms: the title stays beside you while you read ─────── */
+.rd .page-main { width: 100%; max-width: 1480px; padding: clamp(112px, 17vh, 168px) var(--rg) 110px; }
+.rd-in .page-lede { margin: 28px 0 0; max-width: 34ch; font: 400 clamp(18px, 1.45vw, 21px)/1.5 var(--face); color: var(--soft); }
+.rd-in .page-meta { margin: 22px 0 0; font: 500 13px/1.4 var(--gmono); letter-spacing: 0; color: var(--soft); }
+.rd-text { max-width: 68ch; font: 400 17px/1.65 var(--face); color: var(--soft); }
+.rd-text h2 { margin: 64px 0 16px; font-size: clamp(26px, 2.2vw, 34px); line-height: 1.1; }
+.rd-text h2:first-child { margin-top: 0; }
+.rd-text p { margin: 0 0 18px; }
+.rd-text ul { margin: 0 0 20px; padding: 0; list-style: none; }
+.rd-text li { position: relative; margin: 0; padding: 14px 0 14px 24px; border-top: 1px solid var(--line); }
+.rd-text li:last-child { border-bottom: 1px solid var(--line); }
+.rd-text li::before { content: ""; position: absolute; left: 0; top: calc(14px + .825em - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--sel); }
+.rd-text strong { color: var(--ink); font-weight: 600; }
+.rd-text .page-back { margin-top: 34px; }
+@media (min-width: 62rem) {
+  .rd .page-main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(40px, 7vw, 120px); align-items: start; }
+  .rd-in { position: sticky; top: 128px; }
+  .rd-text { padding-top: 10px; }
+}
+@media (max-width: 61.99rem) { .rd-text { margin-top: 72px; } }
+
+/* ── Install guides ──────────────────────────────────────────────────── */
+.rd.ins main { width: 100%; max-width: 1480px; padding: clamp(104px, 15vh, 150px) var(--rg) 110px; }
+.ins .eyebrow {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 22px;
+  font: 500 13px/1 var(--gmono); letter-spacing: .04em; text-transform: none; color: var(--soft);
+}
+.ins .eyebrow::before { content: ""; width: 7px; height: 7px; background: var(--sel); }
+.ins .lede { margin: 0 0 16px; max-width: 46ch; font: 400 clamp(18px, 1.45vw, 21px)/1.5 var(--face); color: var(--ink); }
+.ins .lede.why { margin: 0; max-width: 56ch; font-size: 16px; line-height: 1.6; color: var(--soft); }
+
+/* the download line: the same black bar as the search on Tutorials */
+.ins .status {
+  margin: 34px 0 0; padding: 20px 24px; gap: 8px 18px; border: 0; border-radius: var(--r) !important;
+  background: var(--ink); color: var(--bg); font: 500 17px/1.45 var(--face);
+}
+.ins .status b { font-weight: 600; }
+.ins .status a, .ins .status .linkish { color: var(--bg); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.ins .status a:hover, .ins .status .linkish:hover { text-decoration-thickness: 2px; }
+.ins .status a:focus-visible, .ins .status .linkish:focus-visible { outline-color: var(--bg); }
+.ins .status-chip { color: color-mix(in oklab, var(--bg) 78%, var(--ink)); font-size: 15px; }
+
+/* numbered steps: the site's dot numbers, words beside a drawing on colour */
+.ins ol.steps { margin: clamp(64px, 9vh, 110px) 0 0; }
+.ins ol.steps > li { padding: clamp(30px, 3.4vw, 52px) 0; border-top: 1px solid var(--line-2); }
+.ins ol.steps > li:last-child { border-bottom: 1px solid var(--line-2); }
+.ins ol.steps > li::before {
+  content: "0" counter(step); position: static; display: block; width: auto; height: auto; border: 0; background: none;
+  font: 900 44px/.8 var(--dots); letter-spacing: .02em; color: var(--ink); -webkit-text-stroke: .03em currentColor;
+}
+.ins ol.steps > li:not(:last-child)::after { content: none; }
+.ins ol.steps h2 { margin: 22px 0 12px; font-size: clamp(26px, 2.4vw, 38px); line-height: 1.08; }
+.ins ol.steps p { margin: 0; max-width: 52ch; font: 400 17px/1.6 var(--face); color: var(--soft); }
+.ins ol.steps em { font-style: normal; color: var(--ink); }
+
+.step-pic {
+  /* a paper card keeps its own ink in the light and in the dark, like every card on the site */
+  --k: #c3dccd; --bg: #fbf8f0; --ink: #221d18; --soft: #57504a; --muted: #6f675f; --line: rgb(34 29 24 / .16);
+  display: grid; place-items: center; gap: 14px; margin-top: 24px; padding: clamp(22px, 3vw, 44px); border-radius: var(--r-big);
+  background: var(--k); color: var(--ink);
+}
+li:nth-child(2) > .step-pic { --k: #2c539f; }
+li:nth-child(3) > .step-pic { --k: #6b2f52; }
+li:nth-child(4) > .step-pic { --k: #cf6a43; }
+.step-pic .mock, .step-pic .drag { margin: 0; border: 0; background: var(--bg); border-radius: 8px !important; box-shadow: 0 18px 30px -18px rgb(0 0 0 / .5); }
+.step-pic .mock { width: 100%; max-width: 400px; padding: 18px 20px 17px; }
+.step-pic .mock-head { margin: 0 -20px 14px; padding: 0 20px 13px; }
+.step-pic .mock-title { font: 600 15px/1.3 var(--face); letter-spacing: -.01em; }
+.step-pic .mock-body, .step-pic .mock-kv { font: 400 14px/1.5 var(--face); }
+.step-pic .mock-row { font-size: 15px; }
+.step-pic .mock-btn, .step-pic .mock-link { font: 600 13.5px/1.2 var(--face); }
+.step-pic .mock-btn { padding: 8px 13px; border-width: 1px; }
+.step-pic .drag { padding: 24px 32px; gap: 24px; }
+.step-pic .drag-item { font: 500 13.5px/1.2 var(--face); color: var(--soft); }
+.step-pic .drag-item img, .step-pic .drag-item svg { width: 52px; height: 52px; }
+
+/* what to do if it's stuck, and the way back */
+.ins-end { margin-top: clamp(48px, 7vh, 84px); }
+.ins .tshoot { margin: 0; border: 0; border-radius: 0 !important; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+.ins .tshoot > summary { gap: 14px; padding: 20px 0; font: 600 clamp(19px, 1.5vw, 22px)/1.3 var(--face); letter-spacing: -.025em; }
+.ins .tshoot-chev { width: 17px; height: 17px; color: var(--ink); }
+.ins .tshoot > summary .tshoot-chev { margin-top: calc((1lh - 17px) / 2); }
+.ins .tshoot-body { padding: 0 0 18px 31px; border: 0; }
+.ins .tshoot-body p, .ins .tshoot-body li { font: 400 16px/1.6 var(--face); }
+.ins .tshoot-body p { margin: 0 0 14px; }
+.ins .tshoot-body li { margin: 0 0 11px; padding-left: 4px; }
+.ins .tshoot-body li::marker { font: 500 14px var(--gmono); color: var(--ink); }
+.ins .aside { margin: 0; padding: 0; border: 0; max-width: 56ch; font: 400 16px/1.6 var(--face); }
+.ins .tshoot + div { margin-top: 26px; }
+.ins .back { margin-top: 18px; }
+
+@media (min-width: 62rem) {
+  .ins-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: clamp(40px, 6vw, 110px); align-items: end; }
+  .ins ol.steps > li { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 520px); column-gap: clamp(20px, 3vw, 56px); grid-template-rows: auto 1fr; align-items: start; }
+  .ins ol.steps > li::before { grid-column: 1; grid-row: 1; margin-top: 4px; }
+  .ins ol.steps h2 { grid-column: 2; grid-row: 1; margin: 0 0 14px; }
+  .ins ol.steps p { grid-column: 2; grid-row: 2; }
+  .ins ol.steps > li > .step-pic { grid-column: 3; grid-row: 1 / span 2; margin: 0; min-height: 250px; }
+  /* side by side, so opening the answer moves nothing but the foot of the page */
+  .ins-end:has(.tshoot) { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(40px, 6vw, 110px); align-items: start; }
+  .ins .tshoot + div { margin-top: 20px; }
+}
+@media (max-width: 61.99rem) {
+  .ins .ins-say { margin-top: 28px; }
+  .ins .mark { position: absolute; } /* fixed, it sat on the words as you scrolled */
+}
+@media (max-width: 480px) {
+  .step-pic { padding: 20px 16px; }
+  .step-pic .drag { padding: 20px 18px; gap: 14px; }
+}

@@ -225,8 +225,8 @@
         if (!r.selectorText) { if (r.cssRules) walk(r.cssRules); continue; }
         var c = r.style && r.style.cursor;
         if (!c || !valid(r.selectorText)) continue;
-        if (c === "pointer") link.push(r.selectorText);
-        else if (/resize|grab|move/.test(c)) drag.push(r.selectorText);
+        if (/pointer|grab/.test(c)) link.push(r.selectorText); // a scrap you can pick up gets the hand
+        else if (/resize|move/.test(c)) drag.push(r.selectorText);
         else if (c === "text") text.push(r.selectorText);
       }
     }
