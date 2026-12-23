@@ -18,6 +18,12 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 class Handler(SimpleHTTPRequestHandler):
     _range_left = None
 
+    def translate_path(self, path):
+        # /phone shows the site inside a phone-sized frame (tools/phone-view.html). Local only, never on the live site.
+        if path.split("?")[0] == "/phone":
+            return os.path.join(os.path.dirname(os.path.abspath(__file__)), "phone-view.html")
+        return super().translate_path(path)
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Accept-Ranges", "bytes")

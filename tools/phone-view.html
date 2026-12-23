@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Phone view</title>
+<style>
+  :root { color-scheme: light dark; --bg: #e4e2dc; --ink: #1b1a18; --line: #b9b6ae; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #232321; --ink: #ecebe6; --line: #55534e; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 500 14px/1 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 7px; min-height: 34px; padding: 0 11px; cursor: pointer; }
+  button:hover { border-color: var(--ink); }
+  button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  button:focus-visible { outline: 2px solid #e58f69; outline-offset: 2px; }
+  i { width: 12px; }
+  main { flex: 1; min-height: 0; position: relative; }
+  .phone { position: absolute; left: 50%; top: 0; transform-origin: 0 0; background: #000; border-radius: 62px; padding: 12px; }
+  .screen { overflow: hidden; border-radius: 50px; display: flex; flex-direction: column; background: #0b0b0b; }
+  .status { height: 54px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .status::before { content: ""; width: 118px; height: 33px; border-radius: 20px; background: #000; }
+  iframe { flex: 1; width: 100%; border: 0; display: block; }
+</style></head><body>
+<nav id="nav"></nav>
+<main id="stage"><div class="phone"><div class="screen"><div class="status"></div><iframe title="The website at phone size"></iframe></div></div></main>
+<script>
+  var PAGES = [["Home", "index.html"], ["Import folder", "index.html", "#mach"], ["Students", "students.html"], ["Second brain", "second-brain.html"], ["Tutorials", "tutorials.html"], ["What’s new", "updates.html"]];
+  var SIZES = [["Small", 360, 780], ["iPhone", 402, 874], ["Large", 430, 932]];
+  var nav = document.getElementById("nav"), stage = document.getElementById("stage"), phone = document.querySelector(".phone"), screen_ = document.querySelector(".screen"), status_ = document.querySelector(".status"), f = document.querySelector("iframe");
+  var size = SIZES[1], jump = null, timer = 0;
+  function button(label, group, act) {
+    var b = document.createElement("button"); b.textContent = label; b.dataset.g = group; b.setAttribute("aria-pressed", "false");
+    b.onclick = function () { mark(b); act(); }; nav.appendChild(b); return b;
+  }
+  function mark(b) { nav.querySelectorAll('[data-g="' + b.dataset.g + '"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }
+  function fit() {
+    screen_.style.width = size[1] + "px"; screen_.style.height = size[2] + "px";
+    var w = size[1] + 24, h = size[2] + 24, k = Math.min(1, (stage.clientHeight - 12) / h, (stage.clientWidth - 12) / w);
+    phone.style.transform = "scale(" + k + ") translateX(-50%)";
+  }
+  function open_(p) { jump = p[2] || null; f.src = "/" + p[1] + "?device=phone&t=" + Date.now(); }
+  var first = PAGES.map(function (p) { return button(p[0], "page", function () { open_(p); }); })[1];
+  nav.appendChild(document.createElement("i"));
+  var sizes = SIZES.map(function (s) { return button(s[0], "size", function () { size = s; fit(); }); });
+  f.addEventListener("load", function () {
+    clearInterval(timer);
+    var w = f.contentWindow, d = f.contentDocument, tries = 0, held = 0;
+    // a link back to Home drops the phone switch: put it back
+    if (/\/(index\.html)?$/.test(w.location.pathname) && !/device=phone/.test(w.location.search)) { w.location.replace("/index.html?device=phone" + w.location.hash); return; }
+    var st = d.createElement("style"); st.textContent = "html{scrollbar-width:none}::-webkit-scrollbar{display:none}"; d.head.appendChild(st);
+    var to = jump; jump = null;
+    timer = setInterval(function () {
+      if (d.body) status_.style.background = w.getComputedStyle(d.body).backgroundColor;
+      if (!to) return;
+      // Home holds the page still while its opening plays, so keep trying until the folder is really there
+      var e = d.querySelector(to), y = e ? e.getBoundingClientRect().top - 110 : 0;
+      if (Math.abs(y) > 3) { held = 0; w.scrollTo({ top: w.scrollY + y, behavior: "instant" }); } else if (++held > 3) to = null;
+      if (++tries > 80) to = null;
+    }, 200);
+  });
+  addEventListener("resize", fit);
+  mark(sizes[1]); fit(); mark(first); open_(PAGES[1]);
+</script></body></html>

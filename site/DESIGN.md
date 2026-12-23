@@ -1817,6 +1817,10 @@ Reuben chose it after turning down every restyle; don't offer new looks unless h
   phone ending, the download buttons.
 - **Menu:** four links written in each page's own markup (nav.js no longer builds them). Up to 44rem wide they take the
   whole bar and the social icons sit at the foot of the page.
+- **Phones line up on one pair of edges** (Reuben, 2026-12-23): the bar's side margins are the page's own (6vw, at least 20px),
+  the logo and links are evenly spaced up to 30rem, and the page you are on is not bolder there, so links never shift.
+  Import folder below 62rem: names sit on the folder's two edges and their lines meet in the middle above it (`wires()`).
+- **Text boxes set their own `padding`:** a real iPhone adds about 11px that Playwright's WebKit doesn't show.
 - **Nothing below may move:** anything that changes by itself or on a click keeps room for its tallest version
   (`NL.room`, and the questions' reserved height).
 - **Light and dark:** a themed rule needs both forms, `:root[data-theme=dark]` and its `prefers-color-scheme` twin.

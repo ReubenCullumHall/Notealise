@@ -311,8 +311,8 @@
       r.selectNodeContents(x);
       var t = r.getBoundingClientRect(), d;
       if (narrow) {
-        var sb = srcs.getBoundingClientRect().bottom - b.top, cx = t.left + t.width / 2 - b.left, yy = t.bottom - b.top + 8, ex = f.left + f.width / 2 - b.left, ey = f.top - b.top + 190;
-        d = "M" + cx + " " + Math.max(yy, sb - 2) + " C" + cx + " " + (sb + 80) + " " + ex + " " + (sb + 30) + " " + ex + " " + ey;
+        var ex = f.left + f.width / 2 - b.left, ey = f.top - b.top + 190, y = t.top + t.height / 2 - b.top, side = i % 2 ? 1 : -1, x = (side < 0 ? t.right + 14 : t.left - 14) - b.left, k = 36;
+        d = "M" + x + " " + y + " H" + (ex + side * k) + " C" + (ex + side * k * 0.4) + " " + y + " " + ex + " " + (y + k * 0.4) + " " + ex + " " + (y + k) + " V" + ey;
       } else {
         var x0 = t.right - b.left + 18, y0 = t.top + t.height / 2 - b.top, x1 = f.left - b.left + 54, y1 = f.bottom - b.top - 120, s = srcs.getBoundingClientRect().right - b.left;
         d = "M" + x0 + " " + y0 + " H" + s + " C" + (s + (x1 - s) * 0.5) + " " + y0 + " " + (s + (x1 - s) * 0.42) + " " + y1 + " " + x1 + " " + y1;
@@ -404,7 +404,14 @@
     mine = true;
     fold.classList.toggle("open");
   });
-  new ResizeObserver(wires).observe(m);
+  // the names and the folder can move without the whole block changing size, so each one is watched too
+  var ro = new ResizeObserver(wires);
+  [m, srcs, fold].concat(btns).forEach(function(x) {
+    ro.observe(x);
+  });
+  addEventListener("resize", function() {
+    requestAnimationFrame(wires);
+  });
   if (document.fonts) document.fonts.ready.then(wires);
   m.style.setProperty("--mc", C[0]);
   fill(S[0]);

@@ -621,7 +621,7 @@ body.page[class*="page-theme-"] .page-eyebrow {
 }
 @media (max-width: 44rem) {
   .topbar {
-    padding-inline: 12px !important;
+    padding-inline: max(20px, 6vw) !important;
   }
   .topbar-brand span,
   .topbar-social {
@@ -655,4 +655,16 @@ body.page[class*="page-theme-"] .page-eyebrow {
   .footer-social a { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--muted); }
   .footer-social svg { width: 20px; height: 20px; fill: currentColor; }
 }
-@media (max-width: 345px) { .topbar-links a { font-size: 12px !important; } }
+/* Phones: the bar lines up with the page under it (the same side margins), and the logo and the four links are evenly
+   spaced across it. The page you are on is shown by colour only, so the links sit in the same place on every page
+   (Reuben, 2026-12-23: "the top bar is misaligned on mobile"). */
+@media (max-width: 44rem) {
+  .topbar-links a.is-active { font-weight: 500; }
+}
+@media (max-width: 30rem) {
+  .topbar { gap: 0 !important; }
+  .topbar-links { flex: 1 !important; width: auto; gap: 0 !important; justify-content: space-between; }
+  .topbar-links::before { content: ""; width: 0; }
+}
+@media (max-width: 380px) { .topbar-links a { font-size: 12.5px !important; } }
+@media (max-width: 345px) { .topbar { padding-inline: 12px !important; } .topbar-links a { font-size: 12px !important; } }

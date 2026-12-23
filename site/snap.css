@@ -237,8 +237,8 @@ html,
 .out {
   left: 4%;
   right: 4%;
-  height: 250px;
-  bottom: 12px;
+  height: 238px;
+  bottom: 24px;
   border-radius: 7px 7px 0 0;
   background: #f7f3ea;
   color: #221e19;
@@ -316,6 +316,14 @@ html,
   .srcs button {
     min-height: 46px;
     font-size: 17px;
+    padding: 0;
+  }
+  /* the names sit on the folder's two edges and their lines meet in the middle, above it */
+  .srcs button:nth-child(even) {
+    text-align: right;
+  }
+  .wires path:not(.on) {
+    stroke: color-mix(in srgb, var(--ink) 30%, var(--bg));
   }
   .fold {
     height: 410px;
