@@ -4,17 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Privacy &mdash; Notealise</title>
-  <meta name="description" content="Notealise runs on your computer and keeps your notes as plain files on your own disk. No account, no analytics, no tracking." />
+  <meta name="description" content="Notealise runs on your computer and keeps your notes as plain files on your own disk. The app has no account, no analytics and no tracking." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="canonical" href="https://notealise.com/privacy.html" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Notealise" />
   <meta property="og:url" content="https://notealise.com/privacy.html" />
   <meta property="og:title" content="Notealise privacy" />
-  <meta property="og:description" content="Notealise runs on your computer and keeps your notes as plain files on your own disk. No account, no analytics, no tracking." />
+  <meta property="og:description" content="Notealise runs on your computer and keeps your notes as plain files on your own disk. The app has no account, no analytics and no tracking." />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Notealise privacy" />
-  <meta name="twitter:description" content="Notealise runs on your computer and keeps your notes as plain files on your own disk. No account, no analytics, no tracking." />
+  <meta name="twitter:description" content="Notealise runs on your computer and keeps your notes as plain files on your own disk. The app has no account, no analytics and no tracking." />
   <link rel="stylesheet" href="nav.css?v=20261223a" />
   <!-- dev theme switch (nav.js): applies a saved Light/Dark choice before paint; only ever set on local addresses -->
   <script>try{var t=localStorage.getItem("nl-site-theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="edges.css" />
 <link rel="stylesheet" href="align.css" />
 <link rel="stylesheet" href="highlights.css" />
-<link rel="stylesheet" href="read.css?v=20261222b" />
+<link rel="stylesheet" href="read.css?v=20261225a" />
 <link rel="stylesheet" href="motion.css?v=20261222a" />
 </head>
 <body class="page rd">
@@ -60,7 +60,7 @@
     <p class="page-lede">Notealise runs on your computer and keeps your notes as plain
       files on your own disk. It has no account system, no analytics, and no way to send
       your notes anywhere.</p>
-    <p class="page-meta">Last updated 29 November 2026</p>
+    <p class="page-meta">Last updated 26 December 2026</p>
     </div>
 
     <div class="rd-text">
@@ -68,12 +68,14 @@
     <ul>
       <li>Your notes never leave your computer. Notealise reads and writes plain Markdown
         files in a folder you choose, and has no server to send them to.</li>
-      <li>There is no account, no sign-in, no analytics, no tracking, and no advertising.</li>
+      <li>The app has no account, no sign-in, no analytics, no tracking, and no advertising.</li>
+      <li>This website counts visits, without cookies and without knowing who you are. You can
+        <a href="#website">switch that off for yourself</a>.</li>
       <li>The app makes a small, fixed set of outbound connections, all listed below: a
         version check, a font download if you ask for one, Transcribe&rsquo;s speech file the
         first time you use it, and a page-title look-up when you paste a web address (which
         you can switch off).</li>
-      <li>Because no personal information is collected, there is nothing to sign in to,
+      <li>Because the app collects no personal information, there is nothing to sign in to,
         export, or delete.</li>
     </ul>
 
@@ -143,27 +145,45 @@
       message reaches an ordinary mailbox and is kept only as long as needed to deal with
       it. Please don&rsquo;t include anything sensitive that isn&rsquo;t needed.</p>
 
-    <h2>The website</h2>
-    <p>This site (notealise.com) is a set of static pages hosted by Vercel. It runs no
-      analytics scripts and sets no tracking cookies. As the host, Vercel keeps standard
+    <h2 id="website">The website</h2>
+    <p>This site (notealise.com) is a set of static pages hosted by Vercel, and it
+      sets no tracking cookies. As the host, Vercel keeps standard
       server access logs, including visitor IP addresses, for security and operational
       reasons &mdash; see the
       <a href="https://vercel.com/legal/privacy-policy">Vercel Privacy Notice</a>. The
       download buttons link to the release files on GitHub, so using one sends a request to
-      GitHub. If analytics are ever added to this site, this page will say what and why
-      first.</p>
+      GitHub.</p>
+    <p><strong>Counting visits.</strong> This site counts its visits, to see which pages help
+      people and where they get stuck, so the site can be made better. It uses Vercel Web
+      Analytics. For each page you open, this is recorded:</p>
+    <ul>
+      <li>the page, and the time</li>
+      <li>the site or app you came from, if your browser says</li>
+      <li>your country, region and city, worked out roughly</li>
+      <li>the type of device, its system, and the browser</li>
+    </ul>
+    <p>It uses no cookies, your IP address is not kept with the count, and you are not followed
+      to other sites. To tell one visitor opening two pages from two visitors, Vercel makes a
+      code from your browser&rsquo;s request and throws it away after 24 hours. The counts are
+      never sold or used for advertising. Notealise keeps the daily totals, which are only
+      numbers, with nothing in them about any one person.</p>
+    <p>If you would rather not be counted, press this. It works for the browser you are using
+      now, which remembers your choice.</p>
+    <p class="count-choice"><button type="button" id="countChoice" aria-describedby="countSaid" hidden>Don&rsquo;t count my visits</button>
+      <span id="countSaid" role="status"></span></p>
+    <noscript><p>Scripts are off in your browser, so your visits are not counted.</p></noscript>
 
     <h2>Your rights</h2>
-    <p>Notealise does not collect or process personal data about you, so rights such as
-      access, correction, erasure and portability have nothing to act on. If you are in the
+    <p>The app collects no personal data about you, and the website&rsquo;s visit counts
+      can&rsquo;t be traced back to a person, so rights such as access, correction, erasure and portability have nothing to act on. If you are in the
       UK or the EU and think that is wrong in some specific case, write to
       <a href="mailto:legal@notealise.com">legal@notealise.com</a> and it will be looked
       into. You also have the right to complain to the Information Commissioner&rsquo;s
       Office (<a href="https://ico.org.uk">ico.org.uk</a>).</p>
 
     <h2>Children</h2>
-    <p>Notealise is a general-purpose writing tool, not aimed at children, and collects no
-      information from anyone.</p>
+    <p>Notealise is a general-purpose writing tool, not aimed at children, and the
+      app collects no information from anyone.</p>
 
     <h2>Changes</h2>
     <p>If this policy changes, the &ldquo;last updated&rdquo; date above changes with it, and
@@ -183,8 +203,28 @@
     <span class="footer-legal">&copy; 2026 Notealise. All rights reserved.</span>
   </footer>
 
+  <script>
+    /* "Don't count my visits". Whatever counts visits on this site must check nl-no-count first. */
+    (function () {
+      var b = document.getElementById("countChoice"), t = document.getElementById("countSaid"), K = "nl-no-count";
+      function off() { try { return localStorage.getItem(K) === "1"; } catch (e) { return false; } }
+      function show(said) {
+        b.textContent = off() ? "Count my visits again" : "Don\u2019t count my visits";
+        t.textContent = said || (off() ? "Your visits are not being counted in this browser." : "");
+      }
+      b.addEventListener("click", function () {
+        var on = !off();
+        try { if (on) localStorage.setItem(K, "1"); else localStorage.removeItem(K); } catch (e) {}
+        show(on && !off() ? "Your browser wouldn\u2019t save that choice. It may be in private browsing."
+          : on ? "" : "Your visits are counted again.");
+      });
+      b.hidden = false;
+      show();
+    })();
+  </script>
   <script src="nav.js?v=20261222a"></script>
 <script src="hover.js"></script>
 <script src="motion.js?v=20261222a"></script>
+<script src="/count.js?v=20261225a" defer></script>
 </body>
 </html>
